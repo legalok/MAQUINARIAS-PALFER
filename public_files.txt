@@ -1,0 +1,17 @@
+LOGO.jpg
+Trilladora- piladora de café precio- 5800USD.mp4
+header_bg.mp4
+hero
+selector_1.mp4
+tostadora1-1.mp4
+tosti1.mp4
+tosti2.mp4
+trilla1.mp4
+trilla2.mp4
+trilla_v1.mp4
+trilla_v2.mp4
+trilla_v3.mp4
+trilladora_final_v1.mp4
+trilladora_v4.mp4
+hero/README.md
+hero/hero_main.mp4
