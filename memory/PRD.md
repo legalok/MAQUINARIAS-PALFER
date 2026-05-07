@@ -1,0 +1,67 @@
+# Maquinarias PalFer — PRD
+
+## Original Problem Statement
+"ya conecte con github. abre el proyecto de maquinarias palfer" → "quiero abrir mi web aqui y poder compartirla con el mundo"
+
+The user connected the GitHub repo `legalok/MAQUINARIAS-PALFER` and wants the project running on Emergent's public preview so it can be shared.
+
+## Architecture (after adaptation)
+
+The repo originally used a single Express + Vite middleware server on port 3000 handling both frontend and `/api`. To work with Emergent's ingress (which routes `/api/*` → port 8001 and the rest → port 3000), the project was restructured:
+
+```
+/app
+├── backend/                # FastAPI on :8001
+│   ├── server.py           # Replicates the Express API endpoints
+│   ├── site-content.json   # Editable site content (read/written by API)
+│   ├── requirements.txt
+│   └── .env                # MONGO_URL, DB_NAME (kept for env contract)
+├── frontend/               # Vite + React + TS on :3000 (yarn start)
+│   ├── src/                # App.tsx, components/Hero.tsx, main.tsx, index.css
+│   ├── public/             # Logo + videos (LOGO.jpg, hero/hero_main.mp4, etc.)
+│   ├── index.html
+│   ├── vite.config.ts      # Proxies /api → http://localhost:8001 in dev
+│   ├── tailwind.config.js  # Tailwind v4
+│   ├── postcss.config.js
+│   ├── package.json        # `start` script runs Vite on 0.0.0.0:3000
+│   └── .env                # REACT_APP_BACKEND_URL = public preview URL
+├── README.md, AGENTS.md, metadata.json
+└── .git/
+```
+
+### API endpoints (FastAPI — `backend/server.py`)
+- `GET    /api/health`              → `{ status: "ok" }`
+- `GET    /api/config`              → returns `site-content.json`
+- `POST   /api/config`              → overwrites `site-content.json`
+- `GET    /api/media`               → lists files in `frontend/public`
+- `POST   /api/upload`              → multipart upload to `frontend/public`
+- `DELETE /api/media/{filename}`    → removes a file from `frontend/public`
+
+### Frontend
+- React 18 + TypeScript + Tailwind v4 + Framer Motion + Lucide
+- Public landing for coffee machinery (tostadoras, trilladoras, zarandas, molinos)
+- Admin panel (double-click logo, password `palfer2024`) with content + media editor
+- Static media is served by Vite directly out of `frontend/public/`
+
+## What's been implemented (2026-05)
+- [2026-05-07] Repo cloned from GitHub, restructured into `frontend/` + `backend/`
+- [2026-05-07] Express → FastAPI port (same routes, same JSON shape)
+- [2026-05-07] Vite config: `host 0.0.0.0`, port 3000, `/api` proxy, allow public host, HMR over wss:443
+- [2026-05-07] `.env` files created (`REACT_APP_BACKEND_URL`, `MONGO_URL`, `DB_NAME`)
+- [2026-05-07] Supervisor `backend` + `frontend` running; public URL serves UI + API + media
+
+## Verified working
+- `GET /api/health` and `GET /api/config` via public URL ✅
+- Static media (e.g. `/LOGO.jpg`) reachable ✅
+- Hero, nav, language selector, and CTAs render correctly (screenshot OK) ✅
+
+## Backlog (P1 / P2)
+- P1 Replace plaintext admin password (`palfer2024`) with hashed credentials + login API
+- P1 Persist `site-content.json` to MongoDB to survive container rebuilds
+- P2 Per-language content (currently selector is UI-only, no i18n strings)
+- P2 Contact form posting to backend / lead inbox
+- P2 SEO: meta description, OG image, sitemap.xml, robots.txt
+- P2 Image optimisation / WebP for video posters
+
+## Test credentials
+See `/app/memory/test_credentials.md`.
