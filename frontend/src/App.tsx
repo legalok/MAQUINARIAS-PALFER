@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Hero from './components/Hero';
+import ChatWidget from './components/ChatWidget';
 import { 
   Coffee, 
   Settings, 
@@ -1009,6 +1010,7 @@ export default function App() {
            </div>
         </div>
       </footer>
+      <ChatWidget />
     </div>
   );
 }

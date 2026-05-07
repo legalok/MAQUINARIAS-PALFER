@@ -8,6 +8,7 @@ Exposes the same endpoints the original Express server did:
   DELETE /api/media/{name}   -> delete file from PUBLIC_DIR
   GET    /api/health         -> health check
   POST   /api/optimize       -> re-optimise all videos in PUBLIC_DIR
+  POST   /api/chat           -> AI chat that answers ONLY based on site content
 
 Static media (videos / images / logo) are served from the frontend's
 /public folder. The frontend is hosted by Vite on port 3000 and serves
@@ -18,11 +19,24 @@ import os
 import re
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
+from typing import List, Optional
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+load_dotenv()
+
+# Lazy import so the backend still starts if the package is missing
+try:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage  # type: ignore
+    _LLM_AVAILABLE = True
+except Exception:  # noqa: BLE001
+    _LLM_AVAILABLE = False
 
 ROOT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT_DIR / "site-content.json"
@@ -185,3 +199,106 @@ async def optimize_all():
             "poster": _generate_poster(video),
         })
     return {"results": results}
+
+
+# ---------------------------------------------------------------------------
+# AI chat — answers strictly based on the public site content
+# ---------------------------------------------------------------------------
+
+class ChatTurn(BaseModel):
+    role: str  # "user" | "assistant"
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+    history: Optional[List[ChatTurn]] = None
+
+
+def _build_site_context() -> str:
+    """Build a compact factual brief about Maquinarias PalFer for the LLM."""
+    try:
+        with CONFIG_PATH.open("r", encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:  # noqa: BLE001
+        cfg = {}
+
+    cats = cfg.get("categories", [])
+    cat_lines = []
+    for c in cats:
+        feats = " | ".join(c.get("features", []))
+        cat_lines.append(
+            f"- {c.get('name', '')}: {c.get('description', '')} "
+            f"Características: {feats}."
+        )
+    categories_block = "\n".join(cat_lines) if cat_lines else "(sin categorías cargadas)"
+
+    return f"""# Maquinarias PalFer — Información oficial del sitio
+
+Empresa: {cfg.get('siteTitle', 'MAQUINARIAS')} {cfg.get('siteSubtitle', 'PalFer')}
+Lema / Hero: {cfg.get('heroTitle', '')}
+Descripción general: {cfg.get('heroSubtitle', '')}
+
+Líneas de maquinaria disponibles:
+{categories_block}
+
+Canal de contacto comercial (WhatsApp): +57 313 337 4499
+URL para cotizaciones: https://wa.me/573133374499
+"""
+
+
+SYSTEM_PROMPT_TEMPLATE = """Eres el asistente virtual oficial de **Maquinarias PalFer**, una empresa que diseña y fabrica maquinaria industrial para el procesamiento de café de especialidad.
+
+REGLA ABSOLUTA: Responde ÚNICAMENTE usando la información oficial del sitio que te entrego abajo. Si la pregunta del usuario no se puede responder con esa información, responde con honestidad: "Esa información no está disponible en mi base de conocimiento. Te recomiendo escribir al WhatsApp +57 313 337 4499 para que un asesor humano te ayude." y NO inventes datos (precios, capacidades, plazos, garantías, etc. que no estén explícitamente listados).
+
+Estilo:
+- Responde en el mismo idioma del usuario (español por defecto).
+- Sé breve y directo: máximo 4-5 frases salvo que el usuario pida más detalle.
+- Enfócate exclusivamente en la pregunta concreta. No agregues información irrelevante.
+- Tono profesional, cercano y técnico cuando corresponda.
+- Si la pregunta es claramente sobre cotización, capacidades específicas, precios o plazos, sugiere al final: "Para una cotización personalizada escribe a nuestro WhatsApp: +57 313 337 4499".
+
+INFORMACIÓN OFICIAL DEL SITIO (única fuente válida):
+{site_context}
+"""
+
+
+@app.post("/api/chat")
+async def chat(req: ChatRequest):
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="EMERGENT_LLM_KEY no configurada")
+    if not _LLM_AVAILABLE:
+        raise HTTPException(status_code=503, detail="emergentintegrations no instalada")
+
+    user_text = (req.message or "").strip()
+    if not user_text:
+        raise HTTPException(status_code=400, detail="message vacío")
+    if len(user_text) > 1500:
+        raise HTTPException(status_code=400, detail="message demasiado largo")
+
+    session_id = req.session_id or f"palfer-{uuid.uuid4().hex[:12]}"
+    system_message = SYSTEM_PROMPT_TEMPLATE.format(site_context=_build_site_context())
+
+    chat_client = LlmChat(
+        api_key=api_key,
+        session_id=session_id,
+        system_message=system_message,
+    ).with_model("anthropic", "claude-haiku-4-5-20251001")
+
+    # Replay prior turns so the model has multi-turn memory within the same session
+    if req.history:
+        for turn in req.history[-12:]:  # cap to last 12 turns to control tokens
+            if turn.role == "user" and turn.content:
+                try:
+                    await chat_client.send_message(UserMessage(text=turn.content))
+                except Exception:  # noqa: BLE001
+                    pass
+
+    try:
+        answer = await chat_client.send_message(UserMessage(text=user_text))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"LLM error: {exc}") from exc
+
+    return {"session_id": session_id, "answer": answer}

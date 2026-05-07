@@ -57,6 +57,12 @@ The repo originally used a single Express + Vite middleware server on port 3000 
   - Hero: poster `/hero/hero_main.jpg` set as `<section>` background and `<video poster>` so first frame appears before video buffers
   - 3 corrupt uploads detected (`selector_1.mp4`, `trilla1.mp4`, `trilla_v1.mp4` – moov atom missing) — left untouched, NOT used by current tostadoras config
   - Backend exposes `POST /api/optimize` to re-process all videos on demand
+- [2026-05-07] AI floating chat widget:
+  - Backend `POST /api/chat` (FastAPI + emergentintegrations) using **Claude Haiku 4.5** with EMERGENT_LLM_KEY
+  - System prompt is auto-generated from `site-content.json` so it always reflects the current admin-edited content; the model is instructed to refuse anything not in that source and to redirect to WhatsApp +57 313 337 4499
+  - Multi-turn memory through `session_id` + last 12 turns replay
+  - Frontend `ChatWidget.tsx` mounted in `App.tsx`: floating gold FAB bottom-right, slide-in chat window, typing indicator, auto-scroll, mobile responsive
+  - Verified live: refuses to invent prices/specs, answers correctly using JSON config (e.g., trilladoras 120-400 kg/h)
 
 ## Verified working
 - `GET /api/health` and `GET /api/config` via public URL ✅
