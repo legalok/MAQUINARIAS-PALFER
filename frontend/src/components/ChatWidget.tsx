@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageCircle, X, Send, Loader2 } from 'lucide-react';
+import { MessageCircle, X, Send, Loader2, ShoppingCart } from 'lucide-react';
 import { useI18n } from '../i18n';
+import LeadForm from './LeadForm';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -18,6 +19,7 @@ const ChatWidget: React.FC = () => {
   const welcome: ChatMessage = { role: 'assistant', content: t('chat.welcome') };
   const [messages, setMessages] = useState<ChatMessage[]>([welcome]);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [showLeadForm, setShowLeadForm] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -192,6 +194,16 @@ const ChatWidget: React.FC = () => {
 
             {/* Input */}
             <div className="border-t border-coffee-yellow/20 bg-white p-3">
+              {/* "I'm ready to buy" CTA */}
+              <button
+                data-testid="chat-ready-btn"
+                onClick={() => setShowLeadForm(true)}
+                className="w-full mb-2 py-2.5 rounded-full bg-coffee-black text-gold-accent border border-gold-accent/40 hover:bg-coffee-yellow hover:text-coffee-black hover:border-coffee-yellow transition-all flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] shadow-md"
+              >
+                <ShoppingCart size={13} />
+                <span className="truncate">{t('chat.ready_button')}</span>
+              </button>
+
               <div className="flex items-end gap-2 bg-coffee-cream rounded-2xl border border-coffee-yellow/30 px-3 py-2 focus-within:border-gold-accent transition-colors">
                 <textarea
                   ref={inputRef}
@@ -222,6 +234,14 @@ const ChatWidget: React.FC = () => {
                 {t('chat.footer')}
               </div>
             </div>
+
+            <AnimatePresence>
+              <LeadForm
+                open={showLeadForm}
+                onClose={() => setShowLeadForm(false)}
+                sessionId={sessionId}
+              />
+            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>

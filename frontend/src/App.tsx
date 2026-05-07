@@ -122,20 +122,54 @@ const AdminDashboard = ({
   setConfig, 
   onSave, 
   onLogout,
-  onPreviewToggle
+  onPreviewToggle,
+  adminPassword
 }: { 
   config: SiteConfig, 
   setConfig: (c: SiteConfig) => void, 
   onSave: () => void,
   onLogout: () => void,
-  onPreviewToggle: () => void
+  onPreviewToggle: () => void,
+  adminPassword: string
 }) => {
   const [availableMedia, setAvailableMedia] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<'content' | 'media'>('content');
+  const [activeTab, setActiveTab] = useState<'content' | 'media' | 'leads'>('content');
+  const [leads, setLeads] = useState<any[]>([]);
+  const [loadingLeads, setLoadingLeads] = useState(false);
 
   useEffect(() => {
     fetch('/api/media').then(res => res.json()).then(setAvailableMedia);
   }, []);
+
+  const fetchLeads = React.useCallback(async () => {
+    setLoadingLeads(true);
+    try {
+      const res = await fetch('/api/leads', {
+        headers: { 'X-Admin-Password': adminPassword },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLeads(data.leads || []);
+      }
+    } catch (_) {
+      // ignore
+    } finally {
+      setLoadingLeads(false);
+    }
+  }, [adminPassword]);
+
+  useEffect(() => {
+    if (activeTab === 'leads') fetchLeads();
+  }, [activeTab, fetchLeads]);
+
+  const deleteLead = async (id: string) => {
+    if (!confirm('¿Eliminar este lead?')) return;
+    const res = await fetch(`/api/leads/${id}`, {
+      method: 'DELETE',
+      headers: { 'X-Admin-Password': adminPassword },
+    });
+    if (res.ok) setLeads(prev => prev.filter(l => l.id !== id));
+  };
 
   const updateCategory = (id: string, updates: Partial<Category>) => {
     setConfig({
@@ -203,6 +237,21 @@ const AdminDashboard = ({
           >
             <Upload size={16} />
             <span>Galería de Medios</span>
+          </button>
+          <button 
+            data-testid="admin-leads-tab"
+            onClick={() => setActiveTab('leads')}
+            className={`w-full text-left px-4 py-3 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest flex items-center space-x-3 relative ${
+              activeTab === 'leads' ? 'bg-gold-accent text-coffee-black shadow-lg shadow-gold-accent/10' : 'text-zinc-500 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <ShieldCheck size={16} />
+            <span className="flex-1">Listos para comprar</span>
+            {leads.length > 0 && activeTab !== 'leads' && (
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 bg-gold-accent text-coffee-black rounded-full text-[9px] px-2 py-0.5 font-black">
+                {leads.length}
+              </span>
+            )}
           </button>
         </div>
 
@@ -326,29 +375,124 @@ const AdminDashboard = ({
                      )}
                      
                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center space-y-4">
-                        <span className="text-[8px] text-white font-mono uppercase px-2 text-center break-all">{file}</span>
-                        <button 
-                          onClick={async () => {
-                            if (confirm('Eliminar archivo?')) {
-                              await fetch(`/api/media/${file}`, { method: 'DELETE' });
-                              setAvailableMedia(availableMedia.filter(m => m !== file));
-                            }
-                          }}
-                          className="p-2 bg-red-500/20 text-red-500 rounded-full hover:bg-red-500/40 transition-colors"
+                       <span className="text-[8px] text-white font-mono uppercase px-2 text-center break-all">{file}</span>
+                       <button 
+                         onClick={async () => {
+                           if (confirm('Eliminar archivo?')) {
+                             await fetch(`/api/media/${file}`, { method: 'DELETE' });
+                             setAvailableMedia(availableMedia.filter(m => m !== file));
+                           }
+                         }}
+                         className="p-2 bg-red-500/20 text-red-500 rounded-full hover:bg-red-500/40 transition-colors"
+                       >
+                         <Trash2 size={16} />
+                       </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'leads' && (
+            <div className="space-y-8" data-testid="admin-leads-panel">
+              <div className="flex items-center justify-between pb-8 border-b border-white/5">
+                <div>
+                  <h3 className="text-white text-3xl font-black tracking-tight uppercase">Personas listas para comprar</h3>
+                  <p className="text-zinc-500 text-xs mt-2 uppercase tracking-widest">
+                    {leads.length} {leads.length === 1 ? 'lead recibido' : 'leads recibidos'}
+                  </p>
+                </div>
+                <button
+                  onClick={fetchLeads}
+                  disabled={loadingLeads}
+                  className="px-4 py-2 bg-gold-accent/10 text-gold-accent border border-gold-accent/20 rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-gold-accent/20 transition-all"
+                >
+                  {loadingLeads ? 'Cargando…' : 'Actualizar'}
+                </button>
+              </div>
+
+              {leads.length === 0 && !loadingLeads && (
+                <div className="rounded-2xl border-2 border-dashed border-white/10 p-16 text-center text-zinc-500">
+                  <ShieldCheck className="mx-auto mb-4 text-zinc-700" size={40} />
+                  <p className="text-[12px] uppercase tracking-widest">
+                    Todavía no hay leads. Cuando un visitante use el botón "Listo para comprar" aparecerá aquí.
+                  </p>
+                </div>
+              )}
+
+              <div className="grid gap-4">
+                {leads.map(lead => (
+                  <div key={lead.id} className="rounded-2xl bg-zinc-900/50 border border-white/5 p-6 hover:border-gold-accent/30 transition-colors group">
+                    <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+                      <div>
+                        <h4 className="text-white text-lg font-black tracking-tight">{lead.name}</h4>
+                        <div className="flex items-center gap-3 mt-1">
+                          <span className="text-[10px] text-gold-accent font-mono uppercase tracking-widest">
+                            {new Date(lead.created_at).toLocaleString()}
+                          </span>
+                          {lead.lang && (
+                            <span className="text-[9px] uppercase font-bold text-zinc-500 px-2 py-0.5 bg-zinc-800 rounded">
+                              {lead.lang}
+                            </span>
+                          )}
+                          {lead.country && (
+                            <span className="text-[9px] uppercase font-bold text-zinc-500 px-2 py-0.5 bg-zinc-800 rounded">
+                              {lead.country}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={`https://wa.me/${(lead.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Hola ' + lead.name + ', soy del equipo de Maquinarias PalFer. Recibimos tu solicitud y queremos ayudarte con tu compra.')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2 rounded-full bg-green-500/10 text-green-400 border border-green-500/30 text-[10px] font-black uppercase tracking-widest hover:bg-green-500/20 transition-all"
+                          data-testid={`lead-whatsapp-${lead.id}`}
                         >
-                          <Trash2 size={16} />
+                          WhatsApp
+                        </a>
+                        <a
+                          href={`mailto:${lead.email}`}
+                          className="px-4 py-2 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/30 text-[10px] font-black uppercase tracking-widest hover:bg-blue-500/20 transition-all"
+                        >
+                          Email
+                        </a>
+                        <button
+                          onClick={() => deleteLead(lead.id)}
+                          className="p-2 rounded-full text-zinc-600 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                          title="Eliminar lead"
+                          data-testid={`lead-delete-${lead.id}`}
+                        >
+                          <Trash2 size={14} />
                         </button>
-                     </div>
-                   </div>
-                 ))}
-               </div>
-             </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                      <Detail label="Teléfono" value={lead.phone} />
+                      <Detail label="Correo" value={lead.email} />
+                      <Detail label="Dirección" value={lead.address} />
+                      {lead.note && <Detail label="Nota" value={lead.note} />}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>
     </div>
   );
 };
+
+const Detail: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
+  <div className="space-y-1">
+    <div className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold">{label}</div>
+    <div className="text-zinc-200 text-sm break-words">{value}</div>
+  </div>
+);
+
 const LANGUAGES = [
   { code: 'ES', label: 'Español', flag: '🇨🇴', name: 'Colombia', lang: 'es' },
   { code: 'EN', label: 'English', flag: '🇺🇸', name: 'USA', lang: 'en' },
@@ -706,6 +850,7 @@ export default function App() {
         onSave={handleSave} 
         onLogout={() => setIsAdmin(false)} 
         onPreviewToggle={() => setIsPreview(true)}
+        adminPassword={password}
       />
     );
   }

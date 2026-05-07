@@ -70,6 +70,12 @@ The repo originally used a single Express + Vite middleware server on port 3000 
   - **User override:** the existing flag selector calls `setLang(...)`, persists choice to `localStorage` (`palfer-lang`), and immediately re-fetches translations. The choice survives reloads.
   - **Chat localisation:** the chat widget passes the active `lang` to `/api/chat`, and the system prompt forces the model to respond in that language regardless of the user's input language.
   - **RTL support:** chat container uses `dir="rtl"` automatically when lang=ar.
+  - **Mobile selector:** compact pill (flag + 2-letter code) visible in header on phones without opening the hamburger menu.
+- [2026-05-07] "Personas listas para comprar" leads pipeline:
+  - **Backend:** MongoDB collection `leads` (motor async); `POST /api/leads` (public, captures name/address/email/phone/note + lang + cf-ipcountry + UA + timestamp), `GET /api/leads` and `DELETE /api/leads/{id}` protected by `X-Admin-Password` header (matches frontend modal).
+  - **ChatWidget:** new "He solucionado mis dudas, estoy listo para comprar" black-pill button under the input; opens a localised inline form (`LeadForm.tsx`) with success state and auto-close.
+  - **AdminDashboard:** new sidebar tab "Listos para comprar" with badge counter; cards show name, timestamp, lang/country pills, phone/email/address/note + one-click WhatsApp deep-link (auto-strips non-digits, pre-filled greeting), Email mailto, and delete.
+  - All lead form/admin strings added to both `backend/i18n.py` UI_STRINGS_ES and `frontend/src/i18n.tsx` ES_STRINGS so they translate automatically into the 15 supported languages.
 
 ## Verified working
 - `GET /api/health` and `GET /api/config` via public URL ✅

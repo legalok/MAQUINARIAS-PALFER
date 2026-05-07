@@ -20,14 +20,16 @@ import re
 import shutil
 import subprocess
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, EmailStr, Field
 
 from i18n import (
     SUPPORTED_LANGS,
@@ -58,6 +60,17 @@ PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTS = {".mp4", ".jpg", ".jpeg", ".png", ".webp", ".gif"}
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
+
+# Hard-coded admin password (matches the frontend modal). Replace with a hashed
+# secret when migrating to a real auth provider.
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "palfer2024")
+
+# MongoDB connection (used for storing purchase-ready leads)
+MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+DB_NAME = os.environ.get("DB_NAME", "palfer")
+_mongo_client = AsyncIOMotorClient(MONGO_URL)
+_db = _mongo_client[DB_NAME]
+leads_collection = _db["leads"]
 
 app = FastAPI(title="Maquinarias PalFer API")
 
@@ -388,3 +401,76 @@ async def get_i18n(lang: str = "es"):
     }
     cache_put(lang, h, result)
     return {**result, "cached": False}
+
+
+
+# ---------------------------------------------------------------------------
+# Purchase-ready leads ("Personas listas para comprar")
+# ---------------------------------------------------------------------------
+
+class LeadCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    address: str = Field(min_length=2, max_length=300)
+    email: EmailStr
+    phone: str = Field(min_length=5, max_length=40)
+    lang: Optional[str] = "es"
+    session_id: Optional[str] = None
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+def _check_admin(authorization: Optional[str], x_admin_password: Optional[str]) -> None:
+    """Accept either the X-Admin-Password header or `Authorization: Bearer <pw>`."""
+    pw = x_admin_password
+    if not pw and authorization:
+        if authorization.lower().startswith("bearer "):
+            pw = authorization[7:].strip()
+        else:
+            pw = authorization.strip()
+    if not pw or pw != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Unauthorised")
+
+
+@app.post("/api/leads")
+async def create_lead(lead: LeadCreate, request: Request):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "name": lead.name.strip(),
+        "address": lead.address.strip(),
+        "email": str(lead.email).strip().lower(),
+        "phone": lead.phone.strip(),
+        "lang": (lead.lang or "es").lower()[:5],
+        "session_id": lead.session_id,
+        "note": (lead.note or "").strip() or None,
+        "country": (request.headers.get("cf-ipcountry") or "").upper() or None,
+        "user_agent": request.headers.get("user-agent"),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "status": "new",
+    }
+    await leads_collection.insert_one(doc)
+    # Strip the Mongo `_id` before returning so the response is JSON-clean.
+    doc.pop("_id", None)
+    return {"success": True, "lead": doc}
+
+
+@app.get("/api/leads")
+async def list_leads(
+    authorization: Optional[str] = Header(default=None),
+    x_admin_password: Optional[str] = Header(default=None, alias="X-Admin-Password"),
+):
+    _check_admin(authorization, x_admin_password)
+    cursor = leads_collection.find({}, {"_id": 0}).sort("created_at", -1).limit(500)
+    leads = await cursor.to_list(length=500)
+    return {"count": len(leads), "leads": leads}
+
+
+@app.delete("/api/leads/{lead_id}")
+async def delete_lead(
+    lead_id: str,
+    authorization: Optional[str] = Header(default=None),
+    x_admin_password: Optional[str] = Header(default=None, alias="X-Admin-Password"),
+):
+    _check_admin(authorization, x_admin_password)
+    res = await leads_collection.delete_one({"id": lead_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return {"success": True}
