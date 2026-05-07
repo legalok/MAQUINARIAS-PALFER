@@ -373,7 +373,7 @@ const LANGUAGES = [
   { code: 'NL', label: 'Nederlands', flag: '🇳🇱', name: 'Netherlands', lang: 'nl' },
 ];
 
-const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
+const LanguageSelector = ({ scrolled, compact = false }: { scrolled: boolean, compact?: boolean }) => {
   const { lang, setLang, t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -383,19 +383,26 @@ const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
   return (
     <div className="relative">
       <button 
+        data-testid="lang-selector-btn"
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center space-x-3 px-5 py-2.5 rounded-full border transition-all duration-300 group ${
+        className={`flex items-center ${compact ? 'space-x-1.5 px-3 py-2' : 'space-x-3 px-5 py-2.5'} rounded-full border transition-all duration-300 group ${
           scrolled 
             ? 'border-gray-200 hover:border-gold-accent text-gray-700 bg-white shadow-sm' 
             : 'border-white/20 hover:border-white/50 text-white bg-black/20 backdrop-blur-md'
         }`}
+        aria-label={t('lang.label')}
       >
-        <span className="text-lg group-hover:scale-110 transition-transform">{selected.flag}</span>
-        <div className="flex flex-col items-start leading-none">
-          <span className="text-[11px] font-black tracking-[0.15em] uppercase opacity-70 mb-1">{t('lang.label')}</span>
-          <span className="text-[15px] font-black tracking-widest uppercase">{selected.code.replace(/\d+$/, '')}</span>
-        </div>
-        <ChevronDown size={14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+        <span className={`${compact ? 'text-base' : 'text-lg'} group-hover:scale-110 transition-transform`}>{selected.flag}</span>
+        {!compact && (
+          <div className="flex flex-col items-start leading-none">
+            <span className="text-[11px] font-black tracking-[0.15em] uppercase opacity-70 mb-1">{t('lang.label')}</span>
+            <span className="text-[15px] font-black tracking-widest uppercase">{selected.code.replace(/\d+$/, '')}</span>
+          </div>
+        )}
+        {compact && (
+          <span className="text-[11px] font-black tracking-widest uppercase">{selected.code.replace(/\d+$/, '')}</span>
+        )}
+        <ChevronDown size={compact ? 12 : 14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       <AnimatePresence>
@@ -764,9 +771,14 @@ export default function App() {
             ))}
           </div>
 
-          <div className="flex items-center space-x-4 md:space-x-8">
+          <div className="flex items-center space-x-2 sm:space-x-4 md:space-x-8">
+            {/* Desktop / tablet: full selector */}
             <div className="hidden sm:block">
               <LanguageSelector scrolled={scrolled} />
+            </div>
+            {/* Mobile: compact selector always visible (no need to open menu) */}
+            <div className="sm:hidden">
+              <LanguageSelector scrolled={scrolled} compact />
             </div>
             <a 
               href="https://wa.me/573133374499?text=Hola,%20estoy%20interesado%20en%20recibir%20información%20sobre%20sus%20soluciones%20de%20ingeniería%20para%20café.%20¿Podrían%20asesorarme?"
@@ -776,8 +788,8 @@ export default function App() {
             >
               {t('cta.consultar')}
             </a>
-            <button className={`lg:hidden text-coffee-black`} onClick={() => setIsMenuOpen(!isMenuOpen)}>
-              {isMenuOpen ? <X size={32} /> : <Menu size={32} />}
+            <button className={`lg:hidden ${scrolled ? 'text-coffee-black' : 'text-white'}`} onClick={() => setIsMenuOpen(!isMenuOpen)} aria-label="Menu">
+              {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
             </button>
           </div>
         </div>
