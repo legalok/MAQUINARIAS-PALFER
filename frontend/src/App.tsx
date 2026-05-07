@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Hero from './components/Hero';
 import ChatWidget from './components/ChatWidget';
+import { useI18n } from './i18n';
 import { 
   Coffee, 
   Settings, 
@@ -349,28 +350,35 @@ const AdminDashboard = ({
   );
 };
 const LANGUAGES = [
-  { code: 'ES', label: 'Español', flag: '🇨🇴', name: 'Colombia' },
-  { code: 'EN', label: 'English', flag: '🇺🇸', name: 'USA' },
-  { code: 'BR', label: 'Português', flag: '🇧🇷', name: 'Brasil' },
-  { code: 'DE', label: 'Deutsch', flag: '🇩🇪', name: 'Germany' },
-  { code: 'FR', label: 'Français', flag: '🇫🇷', name: 'France' },
-  { code: 'IT', label: 'Italiano', flag: '🇮🇹', name: 'Italy' },
-  { code: 'JP', label: '日本語', flag: '🇯🇵', name: 'Japan' },
-  { code: 'CN', label: '中文', flag: '🇨🇳', name: 'China' },
-  { code: 'MX', label: 'Español', flag: '🇲🇽', name: 'México' },
-  { code: 'UK', label: 'English', flag: '🇬🇧', name: 'United Kingdom' },
-  { code: 'AE', label: 'العربية', flag: '🇦🇪', name: 'UAE' },
-  { code: 'KR', label: '한국어', flag: '🇰🇷', name: 'South Korea' },
-  { code: 'VN', label: 'Tiếng Việt', flag: '🇻🇳', name: 'Vietnam' },
-  { code: 'ET', label: 'አማርኛ', flag: '🇪🇹', name: 'Ethiopia' },
-  { code: 'CA', label: 'English/Français', flag: '🇨🇦', name: 'Canada' },
-  { code: 'ES', label: 'Español', flag: '🇪🇸', name: 'España' },
-  { code: 'CH', label: 'Deutsch/Français', flag: '🇨🇭', name: 'Switzerland' },
+  { code: 'ES', label: 'Español', flag: '🇨🇴', name: 'Colombia', lang: 'es' },
+  { code: 'EN', label: 'English', flag: '🇺🇸', name: 'USA', lang: 'en' },
+  { code: 'BR', label: 'Português', flag: '🇧🇷', name: 'Brasil', lang: 'pt' },
+  { code: 'DE', label: 'Deutsch', flag: '🇩🇪', name: 'Germany', lang: 'de' },
+  { code: 'FR', label: 'Français', flag: '🇫🇷', name: 'France', lang: 'fr' },
+  { code: 'IT', label: 'Italiano', flag: '🇮🇹', name: 'Italy', lang: 'it' },
+  { code: 'JP', label: '日本語', flag: '🇯🇵', name: 'Japan', lang: 'ja' },
+  { code: 'CN', label: '中文', flag: '🇨🇳', name: 'China', lang: 'zh' },
+  { code: 'MX', label: 'Español', flag: '🇲🇽', name: 'México', lang: 'es' },
+  { code: 'UK', label: 'English', flag: '🇬🇧', name: 'United Kingdom', lang: 'en' },
+  { code: 'AE', label: 'العربية', flag: '🇦🇪', name: 'UAE', lang: 'ar' },
+  { code: 'KR', label: '한국어', flag: '🇰🇷', name: 'South Korea', lang: 'ko' },
+  { code: 'VN', label: 'Tiếng Việt', flag: '🇻🇳', name: 'Vietnam', lang: 'vi' },
+  { code: 'ET', label: 'አማርኛ', flag: '🇪🇹', name: 'Ethiopia', lang: 'am' },
+  { code: 'CA', label: 'English', flag: '🇨🇦', name: 'Canada', lang: 'en' },
+  { code: 'ES2', label: 'Español', flag: '🇪🇸', name: 'España', lang: 'es' },
+  { code: 'CH', label: 'Deutsch', flag: '🇨🇭', name: 'Switzerland', lang: 'de' },
+  { code: 'PT', label: 'Português', flag: '🇵🇹', name: 'Portugal', lang: 'pt' },
+  { code: 'RU', label: 'Русский', flag: '🇷🇺', name: 'Russia', lang: 'ru' },
+  { code: 'TR', label: 'Türkçe', flag: '🇹🇷', name: 'Türkiye', lang: 'tr' },
+  { code: 'NL', label: 'Nederlands', flag: '🇳🇱', name: 'Netherlands', lang: 'nl' },
 ];
 
 const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
+  const { lang, setLang, t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
-  const [selected, setSelected] = useState(LANGUAGES[0]);
+
+  // Pick the LANGUAGES entry that matches current lang code; default to first matching
+  const selected = LANGUAGES.find(l => l.lang === lang) || LANGUAGES[0];
 
   return (
     <div className="relative">
@@ -384,8 +392,8 @@ const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
       >
         <span className="text-lg group-hover:scale-110 transition-transform">{selected.flag}</span>
         <div className="flex flex-col items-start leading-none">
-          <span className="text-[11px] font-black tracking-[0.15em] uppercase opacity-70 mb-1">IDIOMA</span>
-          <span className="text-[15px] font-black tracking-widest uppercase">{selected.code}</span>
+          <span className="text-[11px] font-black tracking-[0.15em] uppercase opacity-70 mb-1">{t('lang.label')}</span>
+          <span className="text-[15px] font-black tracking-widest uppercase">{selected.code.replace(/\d+$/, '')}</span>
         </div>
         <ChevronDown size={14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -401,21 +409,22 @@ const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
               className="absolute right-0 mt-3 w-64 max-h-[400px] bg-white/98 backdrop-blur-2xl border border-black/5 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] overflow-hidden z-50 p-2"
             >
               <div className="overflow-y-auto max-h-[380px] custom-scrollbar pr-1">
-                {LANGUAGES.map((lang, idx) => (
+                {LANGUAGES.map((langItem, idx) => (
                   <button
-                    key={`${lang.code}-${idx}`}
+                    key={`${langItem.code}-${idx}`}
+                    data-testid={`lang-option-${langItem.code}`}
                     onClick={() => {
-                      setSelected(lang);
+                      setLang(langItem.lang);
                       setIsOpen(false);
                     }}
                     className="w-full flex items-center space-x-4 px-4 py-4 hover:bg-gold-accent/10 rounded-2xl transition-all text-left group"
                   >
-                    <span className="text-2xl group-hover:scale-110 transition-transform">{lang.flag}</span>
+                    <span className="text-2xl group-hover:scale-110 transition-transform">{langItem.flag}</span>
                     <div className="flex flex-col">
-                      <span className="text-[13px] font-black uppercase tracking-widest text-coffee-black group-hover:text-gold-accent transition-colors">{lang.label}</span>
-                      <span className="text-[10px] text-gray-400 uppercase tracking-tighter group-hover:text-gray-600 transition-colors">{lang.name}</span>
+                      <span className="text-[13px] font-black uppercase tracking-widest text-coffee-black group-hover:text-gold-accent transition-colors">{langItem.label}</span>
+                      <span className="text-[10px] text-gray-400 uppercase tracking-tighter group-hover:text-gray-600 transition-colors">{langItem.name}</span>
                     </div>
-                    {selected.code === lang.code && selected.name === lang.name && (
+                    {selected.code === langItem.code && selected.name === langItem.name && (
                       <div className="ml-auto w-2 h-2 rounded-full bg-gold-accent shadow-[0_0_8px_rgba(234,179,8,1)]" />
                     )}
                   </button>
@@ -439,6 +448,7 @@ const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
 //   3. Los videos en el servidor usan +faststart (moov al inicio) para empezar a
 //      reproducir tan pronto lleguen los primeros bytes.
 const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: string, index: number }) => {
+  const { t } = useI18n();
   const [error, setError] = useState(false);
   const [inView, setInView] = useState(false);
   const [ready, setReady] = useState(false);
@@ -520,17 +530,17 @@ const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: stri
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 p-6 text-center z-20 border-2 border-dashed border-zinc-800">
             <Settings className="text-zinc-800 mb-3 animate-pulse" size={24} />
             <span className="text-[10px] font-mono text-zinc-500 tracking-widest leading-relaxed">
-              Multimedia no detectable<br/>
+              {t('media.error_title')}<br/>
               <span className="text-coffee-yellow/80 font-bold">"{normalizedSrc}"</span>
             </span>
             <p className="mt-2 text-[8px] text-zinc-600 max-w-[200px]">
-              Verifica el nombre del archivo en el panel de administrador.
+              {t('media.error_help')}
             </p>
             <button
               onClick={() => { setError(false); setReady(false); setInView(true); }}
               className="mt-4 px-4 py-1.5 bg-zinc-900 text-zinc-400 text-[9px] rounded-full hover:bg-zinc-800 transition-all border border-white/5"
             >
-              Reintentar carga
+              {t('media.retry')}
             </button>
           </div>
         )}
@@ -538,7 +548,7 @@ const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: stri
         <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500 transform translate-y-2 group-hover:translate-y-0 pointer-events-none">
           <div className="flex items-center space-x-2">
              <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-             <span className="text-[8px] text-zinc-400 uppercase tracking-widest font-medium">Estado: Operativo</span>
+             <span className="text-[8px] text-zinc-400 uppercase tracking-widest font-medium">{t('category.media_status')}</span>
           </div>
         </div>
       </div>
@@ -626,21 +636,22 @@ const TrustSlider = ({ items }: { items: any[] }) => {
 };
 
 export default function App() {
+  const { t, lang, config: i18nConfig, setLang } = useI18n();
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
   const [password, setPassword] = useState('');
   const [showLogin, setShowLogin] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(true);
-  
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
-    
-    // Fetch initial config
+
+    // Fetch initial config (Spanish source of truth, used by Admin editor)
     fetch('/api/config')
       .then(res => res.json())
       .then(data => {
@@ -652,6 +663,9 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Public-facing config: the i18n-translated copy when available, raw config otherwise.
+  const displayConfig = (i18nConfig as SiteConfig | null) || config;
+
   const handleSave = async () => {
     try {
       const res = await fetch('/api/config', {
@@ -659,7 +673,11 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(config),
       });
-      if (res.ok) alert('Configuration saved successfully!');
+      if (res.ok) {
+        alert('Configuration saved successfully!');
+        // Refresh i18n so the new content is re-translated for the current language
+        setLang(lang);
+      }
     } catch (err) {
       alert('Error saving configuration.');
     }
@@ -724,19 +742,24 @@ export default function App() {
                <img src="/LOGO.jpg" alt="PalFer Logo" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col">
-              <span className={`font-display font-black text-lg md:text-3xl tracking-[0.05em] ${scrolled ? 'text-coffee-black' : 'text-white'} leading-none uppercase`}>{config.siteTitle}</span>
-              <span className="text-[12px] md:text-[16px] font-display font-bold text-coffee-yellow tracking-[0.5em] uppercase mt-1">{config.siteSubtitle}</span>
+              <span className={`font-display font-black text-lg md:text-3xl tracking-[0.05em] ${scrolled ? 'text-coffee-black' : 'text-white'} leading-none uppercase`}>{displayConfig.siteTitle}</span>
+              <span className="text-[12px] md:text-[16px] font-display font-bold text-coffee-yellow tracking-[0.5em] uppercase mt-1">{displayConfig.siteSubtitle}</span>
             </div>
           </div>
 
           <div className="hidden lg:flex items-center space-x-16">
-            {['Inicio', 'Maquinaria', 'Ingeniería', 'Contacto'].map((item) => (
+            {[
+              { key: 'nav.inicio', anchor: 'inicio' },
+              { key: 'nav.maquinaria', anchor: 'maquinaria' },
+              { key: 'nav.ingenieria', anchor: 'ingenieria' },
+              { key: 'nav.contacto', anchor: 'contacto' },
+            ].map((item) => (
               <a 
-                key={item} 
-                href={`#${item.toLowerCase()}`}
+                key={item.key} 
+                href={`#${item.anchor}`}
                 className={`text-[11px] font-black uppercase tracking-[0.4em] ${scrolled ? 'text-gray-600 hover:text-gold-accent' : 'text-white/60 hover:text-white'} transition-all`}
               >
-                {item}
+                {t(item.key)}
               </a>
             ))}
           </div>
@@ -751,7 +774,7 @@ export default function App() {
               rel="noopener noreferrer"
               className="hidden md:block px-12 py-5 bg-gold-accent text-coffee-black rounded-full font-black text-[11px] tracking-[0.2em] uppercase hover:scale-105 transition-all shadow-xl shadow-gold-accent/20 active:scale-95"
             >
-              Consultar Ahora
+              {t('cta.consultar')}
             </a>
             <button className={`lg:hidden text-coffee-black`} onClick={() => setIsMenuOpen(!isMenuOpen)}>
               {isMenuOpen ? <X size={32} /> : <Menu size={32} />}
@@ -770,17 +793,22 @@ export default function App() {
             >
               <div className="flex flex-col p-12 space-y-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Seleccionar Región</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('lang.region')}</span>
                   <LanguageSelector scrolled={true} />
                 </div>
-                {['Inicio', 'Maquinaria', 'Ingeniería', 'Contacto'].map((item) => (
+                {[
+                  { key: 'nav.inicio', anchor: 'inicio' },
+                  { key: 'nav.maquinaria', anchor: 'maquinaria' },
+                  { key: 'nav.ingenieria', anchor: 'ingenieria' },
+                  { key: 'nav.contacto', anchor: 'contacto' },
+                ].map((item) => (
                   <a 
-                    key={item} 
-                    href={`#${item.toLowerCase()}`}
+                    key={item.key} 
+                    href={`#${item.anchor}`}
                     className="text-xl font-display font-bold uppercase tracking-[0.3em] text-gray-500 hover:text-gold-accent"
                     onClick={() => setIsMenuOpen(false)}
                   >
-                    {item}
+                    {t(item.key)}
                   </a>
                 ))}
                 <a 
@@ -789,7 +817,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="px-10 py-5 bg-gold-accent text-coffee-black rounded-full font-black text-xs tracking-[0.2em] uppercase text-center"
                 >
-                  Consultar Ahora
+                  {t('cta.consultar')}
                 </a>
               </div>
             </motion.div>
@@ -822,12 +850,12 @@ export default function App() {
                 <div className="w-16 h-16 rounded-full bg-gold-accent/10 flex items-center justify-center mb-6">
                    <ShieldCheck className="text-gold-accent" size={32} />
                 </div>
-                <h2 className="text-white text-2xl font-black uppercase tracking-widest text-center">Acceso Administrador</h2>
+                <h2 className="text-white text-2xl font-black uppercase tracking-widest text-center">{t('login.title')}</h2>
               </div>
 
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest ml-4">Contraseña Maestra</label>
+                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest ml-4">{t('login.password_label')}</label>
                   <input 
                     type="password"
                     autoFocus
@@ -841,7 +869,7 @@ export default function App() {
                           setIsAdmin(true);
                           setShowLogin(false);
                         } else {
-                          alert('Contraseña incorrecta');
+                          alert(t('login.wrong'));
                         }
                       }
                     }}
@@ -853,12 +881,12 @@ export default function App() {
                       setIsAdmin(true);
                       setShowLogin(false);
                     } else {
-                      alert('Contraseña incorrecta');
+                      alert(t('login.wrong'));
                     }
                   }}
                   className="w-full py-5 bg-gold-accent text-coffee-black rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all shadow-xl shadow-gold-accent/10"
                 >
-                  Entrar al Panel
+                  {t('login.submit')}
                 </button>
               </div>
             </motion.div>
@@ -869,10 +897,12 @@ export default function App() {
       <Hero 
         title={
           <span dangerouslySetInnerHTML={{ 
-            __html: config.heroTitle.replace('TRANSFORMACIÓN', '<span class="text-gold-accent italic">TRANSFORMACIÓN</span>').replace('CAFÉ', '<span class="text-coffee-yellow italic glow-text">CAFÉ</span>') 
+            __html: displayConfig.heroTitle
+              .replace('TRANSFORMACIÓN', '<span class="text-gold-accent italic">TRANSFORMACIÓN</span>')
+              .replace('CAFÉ', '<span class="text-coffee-yellow italic glow-text">CAFÉ</span>') 
           }} />
         }
-        subtitle={config.heroSubtitle}
+        subtitle={displayConfig.heroSubtitle}
       />
 
       {/* Categories Section */}
@@ -881,18 +911,18 @@ export default function App() {
         <div className="max-w-4xl mb-24 md:mb-40 p-8 md:p-12 rounded-[3rem] bg-white/40 backdrop-blur-md border-2 border-coffee-yellow/30 shadow-xl shadow-coffee-yellow/10">
           <div className="text-gold-accent font-mono text-[9px] md:text-[10px] font-black tracking-[0.4em] md:tracking-[0.6em] uppercase mb-8 md:mb-10 flex items-center">
             <span className="w-8 h-[2px] bg-coffee-yellow mr-4"></span>
-            Ingeniería de Vanguadia
+            {t('section.subtitle')}
           </div>
           <h2 className="text-2xl md:text-5xl font-display font-black text-coffee-black leading-tight tracking-tighter mb-8 md:mb-12">
-             EQUIPOS INDUSTRIALES
+             {t('section.title')}
           </h2>
           <p className="text-gray-800 text-lg md:text-3xl font-light leading-relaxed">
-             Cada componente es diseñado para maximizar el rendimiento y preservar la pureza sensorial del café.
+             {t('section.description')}
           </p>
         </div>
 
         <div className="space-y-32 md:space-y-80">
-          {config.categories.map((category, i) => (
+          {displayConfig.categories.map((category, i) => (
             <motion.div 
               key={category.id}
               initial={{ opacity: 0, y: 50 }}
@@ -907,7 +937,7 @@ export default function App() {
                    <div className="w-12 h-12 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-gold-accent/10 flex items-center justify-center text-gold-accent shadow-inner">
                       <Coffee size={28} className="md:w-10 md:h-10" />
                    </div>
-                   <span className="text-[10px] md:text-xs font-mono text-gray-600 tracking-[0.3em] md:tracking-[0.5em] uppercase font-bold">Serie {category.id.toUpperCase()}</span>
+                   <span className="text-[10px] md:text-xs font-mono text-gray-600 tracking-[0.3em] md:tracking-[0.5em] uppercase font-bold">{t('category.serie')} {category.id.toUpperCase()}</span>
                 </div>
 
                 <h3 className="text-xl md:text-4xl font-display font-black text-coffee-black leading-tight tracking-tight">
@@ -933,7 +963,7 @@ export default function App() {
                         <Coffee className="text-gray-200" size={32} />
                       </div>
                       <span className="text-[10px] md:text-xs font-mono tracking-[0.3em] uppercase text-gray-400 text-center">
-                        Contenido multimedia en preparación para {category.name}
+                        {t('category.nomedia')} {category.name}
                       </span>
                     </div>
                   )}
@@ -959,10 +989,10 @@ export default function App() {
                       rel="noopener noreferrer"
                       className="w-full sm:w-auto px-10 md:px-14 py-4 md:py-6 bg-gold-accent text-coffee-black rounded-full font-black text-[9px] md:text-[10px] tracking-[0.2em] md:tracking-[0.3em] uppercase hover:scale-105 transition-all shadow-xl shadow-gold-accent/20 text-center"
                     >
-                      Cotizar Proyecto
+                      {t('category.cotizar')}
                     </a>
                     <button className="w-full sm:w-auto text-[9px] md:text-[10px] font-black tracking-[0.2em] md:tracking-[0.4em] uppercase text-gray-600 hover:text-coffee-black transition-all border-b border-transparent hover:border-coffee-black text-center">
-                      Ver Detalles
+                      {t('category.detalles')}
                     </button>
                   </div>
                 </div>
@@ -978,9 +1008,9 @@ export default function App() {
         <div className="container mx-auto px-6">
           <div className="w-full overflow-hidden">
             <TrustSlider items={[
-               { icon: ShieldCheck, title: "Garantía Industrial", text: "Soporte técnico y repuestos originales con cobertura nacional completa." },
-               { icon: Wind, title: "Sistemas Térmicos", text: "Eficiencia energética líder en la industria con aislamiento de fibra cerámica." },
-               { icon: Globe, title: "Alcance Global", text: "Maquinaria diseñada bajo estándares internacionales para exportadores de café." }
+               { icon: ShieldCheck, title: t('trust.guarantee.title'), text: t('trust.guarantee.text') },
+               { icon: Wind, title: t('trust.thermal.title'), text: t('trust.thermal.text') },
+               { icon: Globe, title: t('trust.global.title'), text: t('trust.global.text') }
              ]} />
           </div>
         </div>
@@ -999,12 +1029,16 @@ export default function App() {
               <span className="font-display font-black text-xl tracking-[0.2em] text-coffee-black">PALFER</span>
            </div>
            <div className="text-[10px] font-mono text-gray-600 tracking-[0.4em] uppercase">
-             © 2024 Palfer Maquinarias. Ingenieria del Cafe.
+             {t('footer.copyright')}
            </div>
            <div className="flex space-x-12">
-             {['Instagram', 'Linkedin', 'Catálogo'].map(s => (
-               <a key={s} href="#" className="text-[10px] font-black tracking-[0.3em] uppercase text-gray-600 hover:text-gold-accent transition-all">
-                 {s}
+             {[
+               { key: 'footer.instagram' },
+               { key: 'footer.linkedin' },
+               { key: 'footer.catalog' },
+             ].map(s => (
+               <a key={s.key} href="#" className="text-[10px] font-black tracking-[0.3em] uppercase text-gray-600 hover:text-gold-accent transition-all">
+                 {t(s.key)}
                </a>
              ))}
            </div>

@@ -1,28 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, X, Send, Loader2 } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
 
-const BACKEND_URL = '';
-
-const WELCOME: ChatMessage = {
-  role: 'assistant',
-  content:
-    '¡Hola! Soy el asistente virtual de Maquinarias PalFer. Pregúntame sobre nuestras tostadoras, trilladoras, selectores o molinos de café y te respondo al instante.',
-};
-
 const ChatWidget: React.FC = () => {
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
+  // The welcome message is recomputed on every render so it follows the
+  // currently selected language without needing extra state.
+  const welcome: ChatMessage = { role: 'assistant', content: t('chat.welcome') };
+  const [messages, setMessages] = useState<ChatMessage[]>([welcome]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Reset the conversation if the user changes language so the bot greets
+  // again in the new language and the assistant answers from a fresh session.
+  useEffect(() => {
+    setMessages([{ role: 'assistant', content: t('chat.welcome') }]);
+    setSessionId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -41,19 +46,20 @@ const ChatWidget: React.FC = () => {
     if (!text || busy) return;
 
     const userMsg: ChatMessage = { role: 'user', content: text };
-    const history = messages.filter(m => m !== WELCOME);
+    const history = messages.slice(1); // drop welcome from history
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setBusy(true);
 
     try {
-      const res = await fetch(`${BACKEND_URL}/api/chat`, {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
           session_id: sessionId,
           history,
+          lang,
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -61,14 +67,7 @@ const ChatWidget: React.FC = () => {
       if (data.session_id && !sessionId) setSessionId(data.session_id);
       setMessages(prev => [...prev, { role: 'assistant', content: data.answer || '...' }]);
     } catch (err) {
-      setMessages(prev => [
-        ...prev,
-        {
-          role: 'assistant',
-          content:
-            'Disculpa, tuve un problema para responder. Por favor inténtalo de nuevo o escríbenos al WhatsApp +57 313 337 4499.',
-        },
-      ]);
+      setMessages(prev => [...prev, { role: 'assistant', content: t('chat.error') }]);
     } finally {
       setBusy(false);
     }
@@ -92,7 +91,7 @@ const ChatWidget: React.FC = () => {
         whileHover={{ scale: 1.06 }}
         whileTap={{ scale: 0.95 }}
         className="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-[300] w-16 h-16 rounded-full bg-gold-accent text-coffee-black shadow-2xl shadow-gold-accent/40 flex items-center justify-center border-2 border-coffee-yellow/60"
-        aria-label={open ? 'Cerrar chat' : 'Abrir chat'}
+        aria-label={open ? t('chat.close') : t('chat.open')}
       >
         <AnimatePresence mode="wait" initial={false}>
           {open ? (
@@ -141,17 +140,17 @@ const ChatWidget: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-display font-black text-sm uppercase tracking-[0.2em]">
-                  Asistente PalFer
+                  {t('chat.title')}
                 </div>
                 <div className="flex items-center gap-2 text-[10px] text-zinc-300 uppercase tracking-widest mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                  En línea · Responde al instante
+                  {t('chat.online')}
                 </div>
               </div>
               <button
                 onClick={() => setOpen(false)}
                 className="p-2 rounded-full hover:bg-white/10 transition"
-                aria-label="Cerrar"
+                aria-label={t('chat.close')}
                 data-testid="chat-close-btn"
               >
                 <X size={18} />
@@ -163,6 +162,7 @@ const ChatWidget: React.FC = () => {
               ref={scrollRef}
               data-testid="chat-messages"
               className="flex-1 overflow-y-auto px-4 py-5 space-y-3 custom-scrollbar bg-gradient-to-b from-coffee-cream via-parchment to-coffee-cream"
+              dir={lang === 'ar' ? 'rtl' : 'ltr'}
             >
               {messages.map((m, i) => (
                 <div
@@ -184,7 +184,7 @@ const ChatWidget: React.FC = () => {
                 <div className="flex justify-start">
                   <div className="bg-white text-coffee-black rounded-2xl rounded-bl-md border border-coffee-yellow/15 px-4 py-3 shadow-sm flex items-center gap-2 text-sm">
                     <Loader2 size={14} className="animate-spin text-gold-accent" />
-                    <span className="text-zinc-500">Pensando…</span>
+                    <span className="text-zinc-500">{t('chat.thinking')}</span>
                   </div>
                 </div>
               )}
@@ -199,8 +199,9 @@ const ChatWidget: React.FC = () => {
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={onKey}
-                  placeholder="Escribe tu pregunta…"
+                  placeholder={t('chat.placeholder')}
                   rows={1}
+                  dir={lang === 'ar' ? 'rtl' : 'ltr'}
                   className="flex-1 bg-transparent outline-none text-sm text-coffee-black placeholder:text-zinc-400 resize-none max-h-28 leading-snug py-1"
                 />
                 <button
@@ -212,13 +213,13 @@ const ChatWidget: React.FC = () => {
                       ? 'bg-zinc-200 text-zinc-400'
                       : 'bg-gold-accent text-coffee-black hover:scale-105 shadow-md shadow-gold-accent/30'
                   }`}
-                  aria-label="Enviar"
+                  aria-label="Send"
                 >
                   <Send size={15} />
                 </button>
               </div>
               <div className="text-[9px] text-zinc-400 text-center mt-2 uppercase tracking-widest">
-                Respuestas basadas en información oficial PalFer
+                {t('chat.footer')}
               </div>
             </div>
           </motion.div>

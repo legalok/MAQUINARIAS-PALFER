@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 /**
  * 🛡️ REGLA DE PROTECCIÓN DEL HERO SECTION:
@@ -16,6 +17,7 @@ interface HeroProps {
 }
 
 const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
+  const { t } = useI18n();
   return (
     <section id="inicio" className="relative min-h-[100svh] w-full flex items-center justify-center overflow-hidden bg-black py-20 md:py-32" style={{ backgroundImage: 'url(/hero/hero_main.jpg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
       <video 
@@ -47,7 +49,7 @@ const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
           transition={{ duration: 0.8 }}
          >
           <span className="inline-block px-6 md:px-10 py-2 border-2 border-coffee-yellow bg-black/60 text-coffee-yellow text-[9px] md:text-[10px] font-black tracking-[0.3em] md:tracking-[0.5em] uppercase mb-8 md:mb-12 rounded-full backdrop-blur-md shadow-[0_0_15px_rgba(234,179,8,0.3)]">
-            High-End Coffee Engineering
+            {t('hero.badge')}
           </span>
           <h1 className="hero-title mb-6 md:mb-10 text-white drop-shadow-2xl">
             {title || (
@@ -68,10 +70,10 @@ const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
                rel="noopener noreferrer"
                className="w-full md:w-auto px-10 md:px-16 py-4 md:py-6 bg-white text-coffee-black rounded-full font-black text-[10px] md:text-[11px] tracking-[0.3em] uppercase border-2 border-coffee-yellow hover:bg-coffee-yellow hover:text-white transition-all hover:scale-105 md:hover:scale-110 shadow-2xl shadow-coffee-yellow/30 text-center"
              >
-               Explorar Catálogo
+               {t('hero.cta1')}
              </a>
              <button className="w-full md:w-auto px-10 md:px-16 py-4 md:py-6 bg-black/20 backdrop-blur-md text-white rounded-full font-black text-[10px] md:text-[11px] tracking-[0.3em] uppercase border border-white/30 hover:bg-white hover:text-coffee-black transition-all hover:scale-105 md:hover:scale-110 flex items-center justify-center space-x-4">
-               <span>Nuestra Historia</span>
+               <span>{t('hero.cta2')}</span>
                <ArrowRight size={18} />
              </button>
           </div>
@@ -80,7 +82,7 @@ const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
 
       <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
         <div className="w-[1px] h-20 bg-gradient-to-b from-coffee-yellow via-coffee-yellow/20 to-transparent" />
-        <span className="mt-4 text-[8px] font-mono tracking-[0.4em] text-gray-400 uppercase vertical-text">Scroll</span>
+        <span className="mt-4 text-[8px] font-mono tracking-[0.4em] text-gray-400 uppercase vertical-text">{t('hero.scroll')}</span>
       </div>
     </section>
   );

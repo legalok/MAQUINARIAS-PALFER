@@ -63,6 +63,13 @@ The repo originally used a single Express + Vite middleware server on port 3000 
   - Multi-turn memory through `session_id` + last 12 turns replay
   - Frontend `ChatWidget.tsx` mounted in `App.tsx`: floating gold FAB bottom-right, slide-in chat window, typing indicator, auto-scroll, mobile responsive
   - Verified live: refuses to invent prices/specs, answers correctly using JSON config (e.g., trilladoras 120-400 kg/h)
+- [2026-05-07] Internationalisation (i18n):
+  - **Auto-detect:** `GET /api/locale` reads Cloudflare's `cf-ipcountry` header (or falls back to `Accept-Language`) and maps it to one of 15 supported languages: `es, en, pt, fr, de, it, ja, zh, ko, ar, vi, am, ru, tr, nl`.
+  - **Translation:** `GET /api/i18n?lang=XX` returns the UI strings catalogue + the current `site-content.json` translated by Claude Haiku 4.5. Cached in process memory keyed by `(lang, content_hash)` — only one LLM call per language per content version.
+  - **Frontend:** `src/i18n.tsx` provides `I18nProvider`, `useI18n()`, `t(key)` and translated `config`. `App.tsx`, `Hero.tsx`, `MediaPlayer` and `ChatWidget` are fully wired (titles, nav, CTA, footer, login form, error overlays, chat header/welcome/placeholder).
+  - **User override:** the existing flag selector calls `setLang(...)`, persists choice to `localStorage` (`palfer-lang`), and immediately re-fetches translations. The choice survives reloads.
+  - **Chat localisation:** the chat widget passes the active `lang` to `/api/chat`, and the system prompt forces the model to respond in that language regardless of the user's input language.
+  - **RTL support:** chat container uses `dir="rtl"` automatically when lang=ar.
 
 ## Verified working
 - `GET /api/health` and `GET /api/config` via public URL ✅

@@ -29,6 +29,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from i18n import (
+    SUPPORTED_LANGS,
+    UI_STRINGS_ES,
+    LANG_NAMES_FOR_LLM,
+    cache_get,
+    cache_put,
+    detect_lang_from_request,
+    translate_payload,
+    _content_hash,
+)
+
 load_dotenv()
 
 # Lazy import so the backend still starts if the package is missing
@@ -214,6 +225,7 @@ class ChatRequest(BaseModel):
     message: str
     session_id: Optional[str] = None
     history: Optional[List[ChatTurn]] = None
+    lang: Optional[str] = "es"
 
 
 def _build_site_context() -> str:
@@ -252,12 +264,13 @@ SYSTEM_PROMPT_TEMPLATE = """Eres el asistente virtual oficial de **Maquinarias P
 
 REGLA ABSOLUTA: Responde ÚNICAMENTE usando la información oficial del sitio que te entrego abajo. Si la pregunta del usuario no se puede responder con esa información, responde con honestidad: "Esa información no está disponible en mi base de conocimiento. Te recomiendo escribir al WhatsApp +57 313 337 4499 para que un asesor humano te ayude." y NO inventes datos (precios, capacidades, plazos, garantías, etc. que no estén explícitamente listados).
 
+IDIOMA DE LA RESPUESTA: Debes responder SIEMPRE en {response_language}. Aunque el usuario escriba en otro idioma, traduce mentalmente y responde en {response_language}, salvo que el usuario explícitamente te pida cambiar de idioma. Mantén nombres propios y marcas ("Maquinarias PalFer", "PalFer") sin traducir.
+
 Estilo:
-- Responde en el mismo idioma del usuario (español por defecto).
 - Sé breve y directo: máximo 4-5 frases salvo que el usuario pida más detalle.
 - Enfócate exclusivamente en la pregunta concreta. No agregues información irrelevante.
 - Tono profesional, cercano y técnico cuando corresponda.
-- Si la pregunta es claramente sobre cotización, capacidades específicas, precios o plazos, sugiere al final: "Para una cotización personalizada escribe a nuestro WhatsApp: +57 313 337 4499".
+- Si la pregunta es claramente sobre cotización, capacidades específicas, precios o plazos, sugiere al final invitar al WhatsApp +57 313 337 4499 (formula esa invitación en {response_language}).
 
 INFORMACIÓN OFICIAL DEL SITIO (única fuente válida):
 {site_context}
@@ -278,8 +291,16 @@ async def chat(req: ChatRequest):
     if len(user_text) > 1500:
         raise HTTPException(status_code=400, detail="message demasiado largo")
 
-    session_id = req.session_id or f"palfer-{uuid.uuid4().hex[:12]}"
-    system_message = SYSTEM_PROMPT_TEMPLATE.format(site_context=_build_site_context())
+    lang = (req.lang or "es").lower()[:5]
+    if lang not in SUPPORTED_LANGS:
+        lang = "es"
+    response_language = LANG_NAMES_FOR_LLM.get(lang, "Spanish (es)")
+
+    session_id = req.session_id or f"palfer-{lang}-{uuid.uuid4().hex[:12]}"
+    system_message = SYSTEM_PROMPT_TEMPLATE.format(
+        site_context=_build_site_context(),
+        response_language=response_language,
+    )
 
     chat_client = LlmChat(
         api_key=api_key,
@@ -302,3 +323,68 @@ async def chat(req: ChatRequest):
         raise HTTPException(status_code=502, detail=f"LLM error: {exc}") from exc
 
     return {"session_id": session_id, "answer": answer}
+
+
+
+# ---------------------------------------------------------------------------
+# Internationalisation (i18n)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/locale")
+async def detect_locale(request: Request):
+    """Auto-detect the visitor's preferred language from headers."""
+    country, lang = detect_lang_from_request(dict(request.headers))
+    return {
+        "country": country or None,
+        "lang": lang,
+        "supported": sorted(SUPPORTED_LANGS),
+    }
+
+
+def _load_config_safe() -> dict:
+    if not CONFIG_PATH.exists():
+        return {}
+    try:
+        with CONFIG_PATH.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+@app.get("/api/i18n")
+async def get_i18n(lang: str = "es"):
+    """Return the UI strings + the editable site config translated into `lang`.
+    Falls back to Spanish if the LLM is unreachable or returns invalid JSON.
+    """
+    lang = (lang or "es").lower()[:5]
+    if lang not in SUPPORTED_LANGS:
+        lang = "es"
+    config = _load_config_safe()
+    base_payload = {"strings": UI_STRINGS_ES, "config": config}
+
+    if lang == "es":
+        return {"lang": "es", "strings": UI_STRINGS_ES, "config": config, "cached": False}
+
+    h = _content_hash(base_payload)
+    cached = cache_get(lang, h)
+    if cached is not None:
+        return {**cached, "cached": True}
+
+    translated = await translate_payload(base_payload, lang)
+    if not translated or "strings" not in translated or "config" not in translated:
+        # Fallback: keep Spanish but tag it so frontend knows
+        return {
+            "lang": "es",
+            "strings": UI_STRINGS_ES,
+            "config": config,
+            "cached": False,
+            "fallback": True,
+        }
+
+    result = {
+        "lang": lang,
+        "strings": {**UI_STRINGS_ES, **translated["strings"]},  # missing keys fall back to ES
+        "config": translated["config"],
+    }
+    cache_put(lang, h, result)
+    return {**result, "cached": False}
