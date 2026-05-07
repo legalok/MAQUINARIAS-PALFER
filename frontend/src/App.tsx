@@ -429,65 +429,91 @@ const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
 };
 
 
-// Componente para manejar la carga de medios (videos o imágenes) con robustez
+// Componente para manejar la carga de medios (videos o imágenes) con robustez.
+// Estrategia "instant-play":
+//   1. El poster .jpg (primer frame) se muestra al instante mientras llega el video.
+//   2. IntersectionObserver: el <source> del video se monta sólo cuando el bloque
+//      está cerca del viewport, evitando que 8 videos compitan por ancho de banda
+//      al abrir la página.
+//   3. Los videos en el servidor usan +faststart (moov al inicio) para empezar a
+//      reproducir tan pronto lleguen los primeros bytes.
 const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: string, index: number }) => {
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [errorCode, setErrorCode] = useState<number | null>(null);
-  
-  const handleVideoError = (e: any) => {
-    const err = e.target.error;
-    console.error(`Error de video [${src}]:`, err?.code);
-    setErrorCode(err?.code || null);
-    setError(true);
-    setLoading(false);
-  };
-  
+  const [inView, setInView] = useState(false);
+  const [ready, setReady] = useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
   const normalizedSrc = src.replace(/^public\//i, '');
   const mediaPath = normalizedSrc.startsWith('/') ? normalizedSrc : `/${normalizedSrc}`;
   const encodedPath = encodeURI(mediaPath);
 
   const isImage = /\.(webp|jpg|jpeg|png|gif|svg)$/i.test(normalizedSrc);
-  const posterPath = !isImage ? encodedPath.replace(/\.[^/.]+$/, ".jpg") : undefined;
+  const posterPath = !isImage ? encodedPath.replace(/\.[^/.]+$/i, ".jpg") : undefined;
+
+  // Lazy-mount the video when the card enters (or is near) the viewport
+  useEffect(() => {
+    if (isImage) { setInView(true); return; }
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+          setInView(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' } // start fetching ~600px before it appears
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [isImage]);
+
+  const handleVideoError = (e: any) => {
+    const err = e.target?.error;
+    console.error(`Error de video [${normalizedSrc}]:`, err?.code);
+    setError(true);
+  };
 
   return (
-    <div className="w-full text-left group">
-      <div className="relative overflow-hidden aspect-[16/10] shadow-2xl bg-zinc-900 rounded-3xl border border-white/5">
-        {loading && !error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/40 backdrop-blur-[2px] z-10">
-            <div className="w-8 h-8 border-2 border-coffee-yellow border-t-transparent rounded-full animate-spin"></div>
-          </div>
-        )}
-        
+    <div ref={containerRef} className="w-full text-left group">
+      <div
+        className="relative overflow-hidden aspect-[16/10] shadow-2xl bg-zinc-900 rounded-3xl border border-white/5"
+        style={!isImage && posterPath ? {
+          backgroundImage: `url(${posterPath})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        } : undefined}
+      >
         {isImage ? (
-          <img 
+          <img
             src={encodedPath}
             alt={`Maquinaria ${normalizedSrc}`}
-            className={`w-full h-full object-cover transition-opacity duration-700 ${loading ? 'opacity-0' : 'opacity-100'}`}
-            onLoad={() => setLoading(false)}
-            onError={() => {
-              setError(true);
-              setLoading(false);
-            }}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover"
+            onError={() => setError(true)}
           />
-        ) : (
-          <video 
+        ) : inView ? (
+          <video
             key={`${categoryId}-${index}-${normalizedSrc}`}
-            className={`w-full h-full object-cover transition-opacity duration-700 ${loading ? 'opacity-0' : 'opacity-100'}`}
-            autoPlay 
-            muted 
-            loop 
+            className={`w-full h-full object-cover transition-opacity duration-300 ${ready ? 'opacity-100' : 'opacity-0'}`}
+            autoPlay
+            muted
+            loop
             playsInline
             preload="auto"
             poster={posterPath}
-            onLoadedData={() => setLoading(false)}
-            onCanPlay={() => setLoading(false)}
             src={encodedPath}
+            onLoadedData={() => setReady(true)}
+            onPlaying={() => setReady(true)}
             onError={handleVideoError}
           >
             Tu navegador no soporta el elemento de video.
           </video>
-        )}
+        ) : null}
 
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 p-6 text-center z-20 border-2 border-dashed border-zinc-800">
@@ -499,15 +525,15 @@ const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: stri
             <p className="mt-2 text-[8px] text-zinc-600 max-w-[200px]">
               Verifica el nombre del archivo en el panel de administrador.
             </p>
-            <button 
-              onClick={() => { setError(false); setLoading(true); setErrorCode(null); }}
+            <button
+              onClick={() => { setError(false); setReady(false); setInView(true); }}
               className="mt-4 px-4 py-1.5 bg-zinc-900 text-zinc-400 text-[9px] rounded-full hover:bg-zinc-800 transition-all border border-white/5"
             >
               Reintentar carga
             </button>
           </div>
         )}
-        
+
         <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500 transform translate-y-2 group-hover:translate-y-0 pointer-events-none">
           <div className="flex items-center space-x-2">
              <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />

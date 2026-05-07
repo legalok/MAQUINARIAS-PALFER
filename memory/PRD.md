@@ -49,6 +49,14 @@ The repo originally used a single Express + Vite middleware server on port 3000 
 - [2026-05-07] Vite config: `host 0.0.0.0`, port 3000, `/api` proxy, allow public host, HMR over wss:443
 - [2026-05-07] `.env` files created (`REACT_APP_BACKEND_URL`, `MONGO_URL`, `DB_NAME`)
 - [2026-05-07] Supervisor `backend` + `frontend` running; public URL serves UI + API + media
+- [2026-05-07] Video instant-play optimisation:
+  - Installed `ffmpeg`; backend `/api/upload` now auto-applies `+faststart` and generates `.jpg` poster on upload
+  - One-off run: faststart applied + posters generated for all existing valid videos
+  - Re-encoded the 2 tostadora videos (1080p @ 6.7 Mbps, 26 MB each) → 720p @ ~1.5 Mbps (5.6 MB and 14 MB)
+  - `MediaPlayer` rewritten: lazy-mount via `IntersectionObserver` (rootMargin 600 px), poster `.jpg` shown as background instantly, `<video>` fades in once `loadeddata`/`playing` fires
+  - Hero: poster `/hero/hero_main.jpg` set as `<section>` background and `<video poster>` so first frame appears before video buffers
+  - 3 corrupt uploads detected (`selector_1.mp4`, `trilla1.mp4`, `trilla_v1.mp4` – moov atom missing) — left untouched, NOT used by current tostadoras config
+  - Backend exposes `POST /api/optimize` to re-process all videos on demand
 
 ## Verified working
 - `GET /api/health` and `GET /api/config` via public URL ✅

@@ -4,9 +4,10 @@ Exposes the same endpoints the original Express server did:
   GET    /api/config         -> read site-content.json
   POST   /api/config         -> write site-content.json
   GET    /api/media          -> list media files in PUBLIC_DIR
-  POST   /api/upload         -> upload file to PUBLIC_DIR
+  POST   /api/upload         -> upload file to PUBLIC_DIR (auto-optimised)
   DELETE /api/media/{name}   -> delete file from PUBLIC_DIR
   GET    /api/health         -> health check
+  POST   /api/optimize       -> re-optimise all videos in PUBLIC_DIR
 
 Static media (videos / images / logo) are served from the frontend's
 /public folder. The frontend is hosted by Vite on port 3000 and serves
@@ -15,6 +16,8 @@ those files itself, so this backend does NOT need to serve them.
 import json
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
@@ -28,6 +31,8 @@ PUBLIC_DIR = (ROOT_DIR.parent / "frontend" / "public").resolve()
 PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_EXTS = {".mp4", ".jpg", ".jpeg", ".png", ".webp", ".gif"}
+FFMPEG = shutil.which("ffmpeg")
+FFPROBE = shutil.which("ffprobe")
 
 app = FastAPI(title="Maquinarias PalFer API")
 
@@ -40,9 +45,62 @@ app.add_middleware(
 )
 
 
+def _is_valid_video(path: Path) -> bool:
+    if not FFPROBE or not path.exists():
+        return False
+    try:
+        subprocess.run(
+            [FFPROBE, "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            check=True, capture_output=True, timeout=15,
+        )
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _faststart_video(path: Path) -> bool:
+    """Re-mux video so the moov atom is at the start (instant playback)."""
+    if not FFMPEG or path.suffix.lower() != ".mp4" or not _is_valid_video(path):
+        return False
+    tmp = path.with_suffix(path.suffix + ".fast.mp4")
+    try:
+        subprocess.run(
+            [FFMPEG, "-y", "-i", str(path), "-c", "copy",
+             "-movflags", "+faststart", str(tmp)],
+            check=True, capture_output=True, timeout=120,
+        )
+        tmp.replace(path)
+        return True
+    except Exception:  # noqa: BLE001
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+        return False
+
+
+def _generate_poster(video: Path) -> bool:
+    """Generate a poster .jpg next to the video (same basename)."""
+    if not FFMPEG or video.suffix.lower() != ".mp4" or not _is_valid_video(video):
+        return False
+    poster = video.with_suffix(".jpg")
+    try:
+        subprocess.run(
+            [FFMPEG, "-y", "-ss", "00:00:00.5", "-i", str(video),
+             "-vframes", "1", "-vf", "scale=1280:-2", "-q:v", "4", str(poster)],
+            check=True, capture_output=True, timeout=60,
+        )
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "mode": os.environ.get("NODE_ENV", "production")}
+    return {
+        "status": "ok",
+        "mode": os.environ.get("NODE_ENV", "production"),
+        "ffmpeg": bool(FFMPEG),
+    }
 
 
 @app.get("/api/config")
@@ -88,7 +146,14 @@ async def upload(file: UploadFile = File(...)):
     with target.open("wb") as out:
         while chunk := await file.read(1024 * 1024):
             out.write(chunk)
-    return {"filename": clean}
+
+    optimised = False
+    poster = False
+    if target.suffix.lower() == ".mp4":
+        optimised = _faststart_video(target)
+        poster = _generate_poster(target)
+
+    return {"filename": clean, "optimised": optimised, "poster": poster}
 
 
 @app.delete("/api/media/{filename}")
@@ -98,4 +163,25 @@ async def delete_media(filename: str):
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     target.unlink()
+    # also remove generated poster, if any
+    if target.suffix.lower() == ".mp4":
+        poster = target.with_suffix(".jpg")
+        if poster.exists():
+            poster.unlink(missing_ok=True)
     return {"success": True}
+
+
+@app.post("/api/optimize")
+async def optimize_all():
+    """Re-run faststart + poster generation across all videos."""
+    if not FFMPEG:
+        raise HTTPException(status_code=503, detail="ffmpeg not available")
+    results = []
+    for video in sorted(PUBLIC_DIR.glob("*.mp4")):
+        results.append({
+            "file": video.name,
+            "valid": _is_valid_video(video),
+            "faststart": _faststart_video(video),
+            "poster": _generate_poster(video),
+        })
+    return {"results": results}

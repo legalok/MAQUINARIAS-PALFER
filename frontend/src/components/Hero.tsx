@@ -17,7 +17,7 @@ interface HeroProps {
 
 const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
   return (
-    <section id="inicio" className="relative min-h-[100svh] w-full flex items-center justify-center overflow-hidden bg-black py-20 md:py-32">
+    <section id="inicio" className="relative min-h-[100svh] w-full flex items-center justify-center overflow-hidden bg-black py-20 md:py-32" style={{ backgroundImage: 'url(/hero/hero_main.jpg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
       <video 
         key="hero-video-active-stream-v1"
         autoPlay 
@@ -25,6 +25,7 @@ const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
         loop 
         playsInline
         preload="auto"
+        poster="/hero/hero_main.jpg"
         className="absolute inset-0 w-full h-full object-cover z-0"
         style={{ objectPosition: 'center' }}
       >
