@@ -1,0 +1,36 @@
+{
+  "siteTitle": "MAQUINARIAS",
+  "siteSubtitle": "PalFer",
+  "heroTitle": "INGENIERIA QUE POTENCIA EL SABOR DEL CAFÉ",
+  "heroSubtitle": "Diseñamos y fabricamos maquinaria industrial de alta precisión para el procesamiento de café de especialidad.",
+  "categories": [
+    {
+      "id": "tostadoras",
+      "name": "Tostadoras Tecnificadas",
+      "description": "Control preciso de curvas de tueste con tecnología de flujo de aire térmico de última generación.",
+      "features": ["Control Digital PID", "Capacidad 5-12kg", "Eficiencia Térmica 98%"],
+      "videos": ["tostadora001.mp4", "tostadora002.mp4"]
+    },
+    {
+      "id": "trilladoras",
+      "name": "Trilladoras de Café",
+      "description": "Procesamiento de alta velocidad conservando la integridad física del grano para exportación.",
+      "features": ["120-400 kg/h", "Baja Emisión de Polvo", "Separador Densimétrico"],
+      "videos": ["Trilladoraparacafe.mp4", "trilla_piladora.mp4"]
+    },
+    {
+      "id": "zarandas",
+      "name": "SELECTOR DE CAFE",
+      "description": "Zarandas de alta precisión para selección por tamaño y densidad de grano pergamino y almendra.",
+      "features": ["Múltiples Niveles", "Vibración Controlada", "Acero AISI 304"],
+      "videos": ["sese.mp4", "Seleccionadora.mp4"]
+    },
+    {
+      "id": "molinos",
+      "name": "Molinos Industriales",
+      "description": "Molienda uniforme con refrigeración activa para preservar aceites y aromas delicados.",
+      "features": ["Micrometría Digital", "Bajo Calentamiento", "Cuchillas Especiales"],
+      "videos": ["molino_cafe.mp4", "Molino.mp4"]
+    }
+  ]
+}

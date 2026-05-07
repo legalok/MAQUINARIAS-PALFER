@@ -13,9 +13,340 @@ import {
   ShieldCheck,
   Globe,
   ArrowRight,
-  ChevronDown
+  ChevronDown,
+  Trash2,
+  Plus,
+  Save,
+  LogIn,
+  LogOut,
+  Upload,
+  Edit2,
+  Check,
+  Eye
 } from 'lucide-react';
 
+// --- TYPES ---
+interface Category {
+  id: string;
+  name: string;
+  description: string;
+  features: string[];
+  videos: string[];
+}
+
+interface SiteConfig {
+  siteTitle: string;
+  siteSubtitle: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  categories: Category[];
+}
+
+const DEFAULT_CONFIG: SiteConfig = {
+  siteTitle: 'MAQUINARIAS',
+  siteSubtitle: 'PalFer',
+  heroTitle: 'INGENIERIA QUE POTENCIA EL SABOR DEL CAFÉ',
+  heroSubtitle: 'Diseñamos y fabricamos maquinaria industrial de alta precisión para el procesamiento de café de especialidad.',
+  categories: [
+    {
+      id: 'tostadoras',
+      name: 'Tostadoras Tecnificadas',
+      description: 'Control preciso de curvas de tueste con tecnología de flujo de aire térmico de última generación.',
+      features: ['Control Digital PID', 'Capacidad 5-12kg', 'Eficiencia Térmica 98%'],
+      videos: ['tostadora001.mp4', 'tostadora002.mp4']
+    }
+  ]
+};
+
+// --- ADMIN COMPONENTS ---
+const FileUpload = ({ onUploadSuccess, label = 'Subir Archivo' }: { onUploadSuccess: (filename: string) => void, label?: string }) => {
+  const [uploading, setUploading] = useState(false);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return;
+    setUploading(true);
+    const formData = new FormData();
+    formData.append('file', e.target.files[0]);
+
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.filename) {
+        onUploadSuccess(data.filename);
+      }
+    } catch (err) {
+      console.error('Upload error:', err);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const id = `file-upload-${Math.random().toString(36).substr(2, 9)}`;
+
+  return (
+    <div className="relative group">
+      <input 
+        type="file" 
+        onChange={handleUpload} 
+        className="hidden" 
+        id={id} 
+        disabled={uploading}
+        accept="video/*,image/*"
+      />
+      <label 
+        htmlFor={id}
+        className={`flex items-center space-x-2 px-4 py-2 rounded-xl cursor-pointer transition-all ${
+          uploading ? 'bg-zinc-800 text-zinc-500' : 'bg-gold-accent text-coffee-black hover:scale-105 shadow-lg shadow-gold-accent/10'
+        }`}
+      >
+        {uploading ? (
+          <div className="w-4 h-4 border-2 border-zinc-500 border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <Upload size={14} />
+        )}
+        <span className="text-[9px] font-black uppercase tracking-widest whitespace-nowrap">
+          {uploading ? 'Subiendo...' : label}
+        </span>
+      </label>
+    </div>
+  );
+};
+
+const AdminDashboard = ({ 
+  config, 
+  setConfig, 
+  onSave, 
+  onLogout,
+  onPreviewToggle
+}: { 
+  config: SiteConfig, 
+  setConfig: (c: SiteConfig) => void, 
+  onSave: () => void,
+  onLogout: () => void,
+  onPreviewToggle: () => void
+}) => {
+  const [availableMedia, setAvailableMedia] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<'content' | 'media'>('content');
+
+  useEffect(() => {
+    fetch('/api/media').then(res => res.json()).then(setAvailableMedia);
+  }, []);
+
+  const updateCategory = (id: string, updates: Partial<Category>) => {
+    setConfig({
+      ...config,
+      categories: config.categories.map(cat => cat.id === id ? { ...cat, ...updates } : cat)
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-zinc-950 flex flex-col font-sans overflow-hidden">
+      {/* Admin Header */}
+      <div className="flex items-center justify-between px-8 py-6 border-b border-white/5 bg-zinc-900/50 backdrop-blur-xl">
+        <div className="flex items-center space-x-4">
+          <div className="w-10 h-10 rounded-full border border-gold-accent/30 flex items-center justify-center bg-zinc-800">
+             <Settings className="text-gold-accent" size={20} />
+          </div>
+          <div>
+            <h2 className="text-white font-black text-xs uppercase tracking-[0.2em]">Panel de Administración</h2>
+            <p className="text-zinc-500 text-[10px] uppercase tracking-widest mt-1">Configuración del Sitio Web</p>
+          </div>
+        </div>
+        
+        <div className="flex items-center space-x-4">
+          <button 
+            onClick={onPreviewToggle}
+            className="flex items-center space-x-2 px-6 py-2.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-full hover:bg-blue-500/20 transition-all group"
+          >
+            <Eye size={16} className="group-hover:scale-110 transition-transform" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Vista Previa</span>
+          </button>
+          <button 
+            onClick={onSave}
+            className="flex items-center space-x-2 px-6 py-2.5 bg-green-500/10 text-green-400 border border-green-500/20 rounded-full hover:bg-green-500/20 transition-all group"
+          >
+            <Save size={16} className="group-hover:scale-110 transition-transform" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Guardar Cambios</span>
+          </button>
+          <button 
+            onClick={onLogout}
+            className="p-2.5 text-zinc-500 hover:text-white transition-colors"
+            title="Cerrar Sesión"
+          >
+            <LogOut size={20} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 flex overflow-hidden">
+        {/* Sidebar Nav */}
+        <div className="w-64 border-r border-white/5 p-6 space-y-2">
+          <button 
+            onClick={() => setActiveTab('content')}
+            className={`w-full text-left px-4 py-3 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest flex items-center space-x-3 ${
+              activeTab === 'content' ? 'bg-gold-accent text-coffee-black shadow-lg shadow-gold-accent/10' : 'text-zinc-500 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <Edit2 size={16} />
+            <span>Contenido & Textos</span>
+          </button>
+          <button 
+            onClick={() => setActiveTab('media')}
+            className={`w-full text-left px-4 py-3 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest flex items-center space-x-3 ${
+              activeTab === 'media' ? 'bg-gold-accent text-coffee-black shadow-lg shadow-gold-accent/10' : 'text-zinc-500 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <Upload size={16} />
+            <span>Galería de Medios</span>
+          </button>
+        </div>
+
+        {/* Content Area */}
+        <div className="flex-1 overflow-y-auto p-12 space-y-16 custom-scrollbar bg-zinc-950">
+          {activeTab === 'content' && (
+             <div className="max-w-4xl space-y-16">
+               {/* Hero Config */}
+               <section>
+                 <h3 className="text-zinc-500 text-[9px] font-black uppercase tracking-[0.4em] mb-8 flex items-center">
+                   <div className="w-8 h-[1px] bg-zinc-800 mr-4" /> SECCIÓN HERO
+                 </h3>
+                 <div className="space-y-6">
+                   <div className="space-y-2">
+                     <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">Título Principal</label>
+                     <input 
+                       className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 text-white font-display text-lg focus:outline-none focus:border-gold-accent/50 transition-colors"
+                       value={config.heroTitle}
+                       onChange={(e) => setConfig({ ...config, heroTitle: e.target.value })}
+                     />
+                   </div>
+                   <div className="space-y-2">
+                     <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">Subtítulo</label>
+                     <textarea 
+                       className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 text-white font-light text-base focus:outline-none focus:border-gold-accent/50 transition-colors min-h-[100px]"
+                       value={config.heroSubtitle}
+                       onChange={(e) => setConfig({ ...config, heroSubtitle: e.target.value })}
+                     />
+                   </div>
+                 </div>
+               </section>
+
+               {/* Categories Config */}
+               <section className="space-y-12">
+                 <h3 className="text-zinc-500 text-[9px] font-black uppercase tracking-[0.4em] mb-8 flex items-center">
+                   <div className="w-8 h-[1px] bg-zinc-800 mr-4" /> CATEGORÍAS DE MAQUINARIA
+                 </h3>
+                 
+                 {config.categories.map((cat, idx) => (
+                   <div key={cat.id} className="p-8 rounded-3xl bg-zinc-900/30 border border-white/5 space-y-8 group transition-all hover:bg-zinc-900/50">
+                     <div className="flex items-center justify-between">
+                       <input 
+                         className="bg-transparent text-white font-display text-2xl font-black tracking-tight focus:outline-none"
+                         value={cat.name}
+                         onChange={(e) => updateCategory(cat.id, { name: e.target.value })}
+                       />
+                       <span className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest">ID: {cat.id}</span>
+                     </div>
+                     
+                     <textarea 
+                       className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 text-zinc-300 font-light text-sm focus:outline-none focus:border-gold-accent/50 transition-colors"
+                       value={cat.description}
+                       onChange={(e) => updateCategory(cat.id, { description: e.target.value })}
+                     />
+
+                     <div className="space-y-4">
+                       <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">Gestión de Videos</label>
+                       <div className="flex flex-wrap gap-3">
+                         {cat.videos.map((vid, vIdx) => (
+                           <div key={vIdx} className="flex items-center space-x-2 px-3 py-2 bg-zinc-800 rounded-lg border border-white/5">
+                             <span className="text-[10px] text-zinc-400 font-mono">{vid}</span>
+                             <button 
+                               onClick={() => updateCategory(cat.id, { videos: cat.videos.filter((_, i) => i !== vIdx) })}
+                               className="text-zinc-600 hover:text-red-400 transition-colors"
+                             >
+                               <Trash2 size={12} />
+                             </button>
+                           </div>
+                         ))}
+                         <div className="flex items-center space-x-2">
+                           <select 
+                             className="px-3 py-2 bg-zinc-800 text-gold-accent border border-white/5 rounded-xl text-[10px] font-black uppercase focus:outline-none h-[38px] min-w-[120px]"
+                             onChange={(e) => {
+                               if (e.target.value) {
+                                 updateCategory(cat.id, { videos: [...cat.videos, e.target.value] });
+                               }
+                             }}
+                             value=""
+                           >
+                             <option value="">+ Existente</option>
+                             {availableMedia.filter(m => m.endsWith('.mp4')).map(m => (
+                               <option key={m} value={m}>{m}</option>
+                             ))}
+                           </select>
+                           <FileUpload 
+                             label="Subir Nuevo"
+                             onUploadSuccess={(filename) => {
+                               setAvailableMedia(prev => [filename, ...prev]);
+                               updateCategory(cat.id, { videos: [...cat.videos, filename] });
+                             }} 
+                           />
+                         </div>
+                       </div>
+                     </div>
+                   </div>
+                 ))}
+               </section>
+             </div>
+          )}
+
+          {activeTab === 'media' && (
+             <div className="space-y-12">
+               <div className="flex items-center justify-between pb-8 border-b border-white/5">
+                 <div>
+                   <h3 className="text-white text-3xl font-black tracking-tight">Galería de Medios</h3>
+                   <p className="text-zinc-500 text-xs mt-2 uppercase tracking-widest">Archivos en la carpeta /public</p>
+                 </div>
+                 <FileUpload onUploadSuccess={(f) => setAvailableMedia([f, ...availableMedia])} />
+               </div>
+
+               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+                 {availableMedia.map((file) => (
+                   <div key={file} className="group relative aspect-square rounded-2xl overflow-hidden bg-zinc-900 border border-white/5 flex items-center justify-center">
+                     {file.endsWith('.mp4') ? (
+                        <div className="flex flex-col items-center space-y-2">
+                           <Coffee className="text-zinc-700" size={32} />
+                           <span className="text-[8px] text-zinc-500 font-mono uppercase truncate max-w-[80px]">{file}</span>
+                        </div>
+                     ) : (
+                        <img src={`/${file}`} className="w-full h-full object-cover opacity-50 group-hover:opacity-80 transition-opacity" />
+                     )}
+                     
+                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center space-y-4">
+                        <span className="text-[8px] text-white font-mono uppercase px-2 text-center break-all">{file}</span>
+                        <button 
+                          onClick={async () => {
+                            if (confirm('Eliminar archivo?')) {
+                              await fetch(`/api/media/${file}`, { method: 'DELETE' });
+                              setAvailableMedia(availableMedia.filter(m => m !== file));
+                            }
+                          }}
+                          className="p-2 bg-red-500/20 text-red-500 rounded-full hover:bg-red-500/40 transition-colors"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+             </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
 const LANGUAGES = [
   { code: 'ES', label: 'Español', flag: '🇨🇴', name: 'Colombia' },
   { code: 'EN', label: 'English', flag: '🇺🇸', name: 'USA' },
@@ -97,52 +428,6 @@ const LanguageSelector = ({ scrolled }: { scrolled: boolean }) => {
   );
 };
 
-// CONFIGURACIÓN DE VIDEOS: Centraliza aquí los nombres de archivo para cada categoría.
-const VIDEO_REGISTRY = {
-  tostadoras: ['tostadora1-1.mp4', 'tosti2.mp4'],
-  trilladoras: [
-    'Trilladoraparacafe.mp4',
-    'Trilladora- piladora de café precio- 5800USD.mp4'
-  ],
-  zarandas: ['sese.mp4', 'Seleccionadora.mp4'],
-  molinos: ['molino_cafe.mp4', 'Molino.mp4']
-};
-
-// NO MODIFICAR ESTA ESTRUCTURA: Define las categorías y sus metadatos
-const CATEGORIES = [
-  {
-    id: 'tostadoras',
-    name: 'Tostadoras Tecnificadas',
-    icon: Coffee,
-    description: 'Control preciso de curvas de tueste con tecnología de flujo de aire térmico de última generación.',
-    features: ['Control Digital PID', 'Capacidad 5-12kg', 'Eficiencia Térmica 98%'],
-    videos: VIDEO_REGISTRY.tostadoras
-  },
-  {
-    id: 'trilladoras',
-    name: 'Trilladoras de Café',
-    icon: Settings,
-    description: 'Procesamiento de alta velocidad conservando la integridad física del grano para exportación.',
-    features: ['120-400 kg/h', 'Baja Emisión de Polvo', 'Separador Densimétrico'],
-    videos: VIDEO_REGISTRY.trilladoras
-  },
-  {
-    id: 'zarandas',
-    name: 'SELECTOR DE CAFE',
-    icon: Droplet,
-    description: 'Zarandas de alta precisión para selección por tamaño y densidad de grano pergamino y almendra.',
-    features: ['Múltiples Niveles', 'Vibración Controlada', 'Acero AISI 304'],
-    videos: VIDEO_REGISTRY.zarandas
-  },
-  {
-    id: 'molinos',
-    name: 'Molinos Industriales',
-    icon: Zap,
-    description: 'Molienda uniforme con refrigeración activa para preservar aceites y aromas delicados.',
-    features: ['Micrometría Digital', 'Bajo Calentamiento', 'Cuchillas Especiales'],
-    videos: VIDEO_REGISTRY.molinos
-  }
-];
 
 // Componente para manejar la carga de medios (videos o imágenes) con robustez
 const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: string, index: number }) => {
@@ -150,11 +435,20 @@ const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: stri
   const [error, setError] = useState(false);
   const [errorCode, setErrorCode] = useState<number | null>(null);
   
-  // Normalizamos la ruta asegurando que tenga el slash inicial y manejando caracteres especiales
-  const mediaPath = src.startsWith('/') ? src : `/${src}`;
+  const handleVideoError = (e: any) => {
+    const err = e.target.error;
+    console.error(`Error de video [${src}]:`, err?.code);
+    setErrorCode(err?.code || null);
+    setError(true);
+    setLoading(false);
+  };
+  
+  const normalizedSrc = src.replace(/^public\//i, '');
+  const mediaPath = normalizedSrc.startsWith('/') ? normalizedSrc : `/${normalizedSrc}`;
   const encodedPath = encodeURI(mediaPath);
 
-  const isImage = /\.(webp|jpg|jpeg|png|gif|svg)$/i.test(src);
+  const isImage = /\.(webp|jpg|jpeg|png|gif|svg)$/i.test(normalizedSrc);
+  const posterPath = !isImage ? encodedPath.replace(/\.[^/.]+$/, ".jpg") : undefined;
 
   return (
     <div className="w-full text-left group">
@@ -168,7 +462,7 @@ const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: stri
         {isImage ? (
           <img 
             src={encodedPath}
-            alt={`Maquinaria ${src}`}
+            alt={`Maquinaria ${normalizedSrc}`}
             className={`w-full h-full object-cover transition-opacity duration-700 ${loading ? 'opacity-0' : 'opacity-100'}`}
             onLoad={() => setLoading(false)}
             onError={() => {
@@ -178,39 +472,38 @@ const MediaPlayer = ({ src, categoryId, index }: { src: string, categoryId: stri
           />
         ) : (
           <video 
-            key={`${categoryId}-${index}-${src}`}
+            key={`${categoryId}-${index}-${normalizedSrc}`}
             className={`w-full h-full object-cover transition-opacity duration-700 ${loading ? 'opacity-0' : 'opacity-100'}`}
             autoPlay 
             muted 
             loop 
             playsInline
+            preload="auto"
+            poster={posterPath}
             onLoadedData={() => setLoading(false)}
             onCanPlay={() => setLoading(false)}
             src={encodedPath}
-            onError={(e: any) => {
-              const err = e.target.error;
-              console.error(`Error de video [${src}]:`, err?.code, err?.message);
-              setErrorCode(err?.code || null);
-              setError(true);
-              setLoading(false);
-            }}
+            onError={handleVideoError}
           >
             Tu navegador no soporta el elemento de video.
           </video>
         )}
 
         {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 p-6 text-center z-20">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 p-6 text-center z-20 border-2 border-dashed border-zinc-800">
             <Settings className="text-zinc-800 mb-3 animate-pulse" size={24} />
-            <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest leading-relaxed">
-              Error de carga {errorCode && `(Código: ${errorCode})`}<br/>
-              <span className="text-coffee-yellow/50 italic lowercase">"{src}"</span>
+            <span className="text-[10px] font-mono text-zinc-500 tracking-widest leading-relaxed">
+              Multimedia no detectable<br/>
+              <span className="text-coffee-yellow/80 font-bold">"{normalizedSrc}"</span>
             </span>
+            <p className="mt-2 text-[8px] text-zinc-600 max-w-[200px]">
+              Verifica el nombre del archivo en el panel de administrador.
+            </p>
             <button 
               onClick={() => { setError(false); setLoading(true); setErrorCode(null); }}
-              className="mt-4 px-4 py-1.5 bg-zinc-900 text-zinc-400 text-[9px] rounded-full hover:bg-zinc-800 transition-colors border border-white/5"
+              className="mt-4 px-4 py-1.5 bg-zinc-900 text-zinc-400 text-[9px] rounded-full hover:bg-zinc-800 transition-all border border-white/5"
             >
-              Reintentar
+              Reintentar carga
             </button>
           </div>
         )}
@@ -306,27 +599,106 @@ const TrustSlider = ({ items }: { items: any[] }) => {
 };
 
 export default function App() {
+  const [config, setConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isPreview, setIsPreview] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
+  const [loadingConfig, setLoadingConfig] = useState(true);
+  
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
+    
+    // Fetch initial config
+    fetch('/api/config')
+      .then(res => res.json())
+      .then(data => {
+        if (data.categories) setConfig(data);
+      })
+      .catch(err => console.error('Failed to load config:', err))
+      .finally(() => setLoadingConfig(false));
+
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const handleSave = async () => {
+    try {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config),
+      });
+      if (res.ok) alert('Configuration saved successfully!');
+    } catch (err) {
+      alert('Error saving configuration.');
+    }
+  };
+
+  if (loadingConfig) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="w-12 h-12 border-2 border-gold-accent border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (isAdmin && !isPreview) {
+    return (
+      <AdminDashboard 
+        config={config} 
+        setConfig={setConfig} 
+        onSave={handleSave} 
+        onLogout={() => setIsAdmin(false)} 
+        onPreviewToggle={() => setIsPreview(true)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-parchment text-coffee-black selection:bg-coffee-yellow selection:text-white bg-gradient-to-br from-parchment via-coffee-cream to-parchment/30">
+      {/* Top Admin Bar during Preview */}
+      {isAdmin && isPreview && (
+        <div className="fixed top-0 inset-x-0 z-[200] bg-zinc-950/90 backdrop-blur-xl border-b border-white/5 px-8 py-3 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+            <span className="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em]">Modo Vista Previa</span>
+          </div>
+          <div className="flex items-center space-x-4">
+            <button 
+              onClick={() => setIsPreview(false)}
+              className="flex items-center space-x-2 px-4 py-2 bg-zinc-800 text-white rounded-lg hover:bg-zinc-700 transition-all"
+            >
+              <Edit2 size={14} />
+              <span className="text-[9px] font-black uppercase tracking-widest">Volver a Editar</span>
+            </button>
+            <button 
+              onClick={handleSave}
+              className="flex items-center space-x-2 px-4 py-2 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg hover:bg-green-500/40 transition-all"
+            >
+              <Save size={14} />
+              <span className="text-[9px] font-black uppercase tracking-widest">Guardar Cambios</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className={`glass-nav ${scrolled ? 'py-4 bg-white/95 shadow-lg' : 'py-4 md:py-6 bg-transparent border-transparent'}`}>
         <div className="container mx-auto px-6 md:px-12 flex justify-between items-center">
           <div className="flex items-center space-x-4 md:space-x-6">
-            <div className={`w-12 h-12 md:w-16 md:h-16 rounded-full border-2 ${scrolled ? 'border-coffee-yellow' : 'border-coffee-yellow/40'} bg-white flex items-center justify-center overflow-hidden p-1.5 md:p-2 flex-shrink-0 shadow-lg shadow-coffee-yellow/20`}>
+            <div 
+              className={`w-12 h-12 md:w-16 md:h-16 rounded-full border-2 ${scrolled ? 'border-coffee-yellow' : 'border-coffee-yellow/40'} bg-white flex items-center justify-center overflow-hidden p-1.5 md:p-2 flex-shrink-0 shadow-lg shadow-coffee-yellow/20 cursor-pointer`}
+              onDoubleClick={() => setShowLogin(true)}
+            >
                <img src="/LOGO.jpg" alt="PalFer Logo" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col">
-              <span className={`font-display font-black text-lg md:text-3xl tracking-[0.05em] ${scrolled ? 'text-coffee-black' : 'text-white'} leading-none uppercase`}>MAQUINARIAS</span>
-              <span className="text-[12px] md:text-[16px] font-display font-bold text-coffee-yellow tracking-[0.5em] uppercase mt-1">PalFer</span>
+              <span className={`font-display font-black text-lg md:text-3xl tracking-[0.05em] ${scrolled ? 'text-coffee-black' : 'text-white'} leading-none uppercase`}>{config.siteTitle}</span>
+              <span className="text-[12px] md:text-[16px] font-display font-bold text-coffee-yellow tracking-[0.5em] uppercase mt-1">{config.siteSubtitle}</span>
             </div>
           </div>
 
@@ -385,7 +757,7 @@ export default function App() {
                   </a>
                 ))}
                 <a 
-                  href="https://wa.me/573133374499?text=Hola,%20estoy%20interesado%20en%20recibir%20información%20sobre%20sus%20soluciones%20de%20ingeniería%20para%20café.%20¿Podrían%20asesorarme?"
+                  href="https://wa.me/573133374499?text=Hola,%20estoy%20interesado%20en%20recibir%20información%20sobre%20sus%20soluciones%20de%20ingeniería%20para%20café.%20¿Podrían%20ayudarme?"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-10 py-5 bg-gold-accent text-coffee-black rounded-full font-black text-xs tracking-[0.2em] uppercase text-center"
@@ -398,7 +770,83 @@ export default function App() {
         </AnimatePresence>
       </nav>
 
-      <Hero />
+      {/* Login Overlay */}
+      <AnimatePresence>
+        {showLogin && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] bg-zinc-950/90 backdrop-blur-3xl flex items-center justify-center p-6"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              className="w-full max-w-md bg-zinc-900 border border-white/5 p-12 rounded-[2.5rem] shadow-2xl relative"
+            >
+              <button 
+                onClick={() => setShowLogin(false)}
+                className="absolute top-8 right-8 text-zinc-500 hover:text-white transition-colors"
+              >
+                <X size={24} />
+              </button>
+
+              <div className="flex flex-col items-center mb-10">
+                <div className="w-16 h-16 rounded-full bg-gold-accent/10 flex items-center justify-center mb-6">
+                   <ShieldCheck className="text-gold-accent" size={32} />
+                </div>
+                <h2 className="text-white text-2xl font-black uppercase tracking-widest text-center">Acceso Administrador</h2>
+              </div>
+
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest ml-4">Contraseña Maestra</label>
+                  <input 
+                    type="password"
+                    autoFocus
+                    className="w-full bg-zinc-800 border border-white/10 rounded-2xl px-6 py-4 text-white focus:outline-none focus:border-gold-accent transition-colors"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        if (password === 'palfer2024') {
+                          setIsAdmin(true);
+                          setShowLogin(false);
+                        } else {
+                          alert('Contraseña incorrecta');
+                        }
+                      }
+                    }}
+                  />
+                </div>
+                <button 
+                  onClick={() => {
+                    if (password === 'palfer2024') {
+                      setIsAdmin(true);
+                      setShowLogin(false);
+                    } else {
+                      alert('Contraseña incorrecta');
+                    }
+                  }}
+                  className="w-full py-5 bg-gold-accent text-coffee-black rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all shadow-xl shadow-gold-accent/10"
+                >
+                  Entrar al Panel
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <Hero 
+        title={
+          <span dangerouslySetInnerHTML={{ 
+            __html: config.heroTitle.replace('TRANSFORMACIÓN', '<span class="text-gold-accent italic">TRANSFORMACIÓN</span>').replace('CAFÉ', '<span class="text-coffee-yellow italic glow-text">CAFÉ</span>') 
+          }} />
+        }
+        subtitle={config.heroSubtitle}
+      />
 
       {/* Categories Section */}
       <section id="maquinaria" className="py-24 md:py-60 px-6 silver-gradient">
@@ -417,7 +865,7 @@ export default function App() {
         </div>
 
         <div className="space-y-32 md:space-y-80">
-          {CATEGORIES.map((category, i) => (
+          {config.categories.map((category, i) => (
             <motion.div 
               key={category.id}
               initial={{ opacity: 0, y: 50 }}
@@ -430,7 +878,7 @@ export default function App() {
               <div className="max-w-4xl space-y-8">
                 <div className="flex items-center space-x-4 md:space-x-6">
                    <div className="w-12 h-12 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-gold-accent/10 flex items-center justify-center text-gold-accent shadow-inner">
-                      <category.icon size={28} className="md:w-10 md:h-10" />
+                      <Coffee size={28} className="md:w-10 md:h-10" />
                    </div>
                    <span className="text-[10px] md:text-xs font-mono text-gray-600 tracking-[0.3em] md:tracking-[0.5em] uppercase font-bold">Serie {category.id.toUpperCase()}</span>
                 </div>
@@ -455,7 +903,7 @@ export default function App() {
                   ) : (
                     <div className="premium-card bg-white border-2 border-black/5 border-dashed p-16 md:p-24 flex flex-col items-center justify-center text-gray-600">
                       <div className="w-16 h-16 md:w-20 md:h-20 rounded-full border-2 border-gray-100 flex items-center justify-center mb-6">
-                        <category.icon className="text-gray-200" size={32} />
+                        <Coffee className="text-gray-200" size={32} />
                       </div>
                       <span className="text-[10px] md:text-xs font-mono tracking-[0.3em] uppercase text-gray-400 text-center">
                         Contenido multimedia en preparación para {category.name}
@@ -515,7 +963,10 @@ export default function App() {
       <footer className="py-24 px-6 border-t-2 border-coffee-yellow/40 silver-gradient">
         <div className="container mx-auto flex flex-col md:flex-row justify-between items-center gap-16">
            <div className="flex items-center space-x-6">
-              <div className="w-12 h-12 border-2 border-coffee-yellow rounded-xl flex items-center justify-center overflow-hidden p-1 bg-white shadow-lg shadow-coffee-yellow/20">
+              <div 
+                className="w-12 h-12 border-2 border-coffee-yellow rounded-xl flex items-center justify-center overflow-hidden p-1 bg-white shadow-lg shadow-coffee-yellow/20 cursor-pointer"
+                onDoubleClick={() => setShowLogin(true)}
+              >
                  <img src="/LOGO.jpg" alt="Logo" className="w-full h-full object-contain" />
               </div>
               <span className="font-display font-black text-xl tracking-[0.2em] text-coffee-black">PALFER</span>

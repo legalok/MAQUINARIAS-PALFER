@@ -10,7 +10,12 @@ import { ArrowRight } from 'lucide-react';
  * Los videos se sirven desde la carpeta protegida /public/hero/
  */
 
-const Hero: React.FC = () => {
+interface HeroProps {
+  title?: React.ReactNode;
+  subtitle?: string;
+}
+
+const Hero: React.FC<HeroProps> = ({ title, subtitle }) => {
   return (
     <section id="inicio" className="relative min-h-[100svh] w-full flex items-center justify-center overflow-hidden bg-black py-20 md:py-32">
       <video 
@@ -19,6 +24,7 @@ const Hero: React.FC = () => {
         muted 
         loop 
         playsInline
+        preload="auto"
         className="absolute inset-0 w-full h-full object-cover z-0"
         style={{ objectPosition: 'center' }}
       >
@@ -32,7 +38,7 @@ const Hero: React.FC = () => {
       
       {/* Overlay para contraste - Transparencia pura en el centro */}
       <div className="absolute inset-0 z-10 hero-overlay pointer-events-none" />
-
+ 
       <div className="relative z-20 text-center max-w-7xl mx-auto px-6">
          <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -43,12 +49,16 @@ const Hero: React.FC = () => {
             High-End Coffee Engineering
           </span>
           <h1 className="hero-title mb-6 md:mb-10 text-white drop-shadow-2xl">
-            MAQUINARIAS PARA LA <br />
-            <span className="text-gold-accent italic">TRANSFORMACIÓN</span> <br />
-            DEL <span className="text-coffee-yellow italic glow-text">CAFÉ</span>
+            {title || (
+              <>
+                MAQUINARIAS PARA LA <br />
+                <span className="text-gold-accent italic">TRANSFORMACIÓN</span> <br />
+                DEL <span className="text-coffee-yellow italic glow-text">CAFÉ</span>
+              </>
+            )}
           </h1>
           <p className="text-gray-200 text-sm md:text-2xl max-w-5xl mx-auto font-light leading-relaxed mb-10 md:mb-16 px-2 md:px-4" style={{ textShadow: '0 4px 15px rgba(0,0,0,0.8), 0 2px 5px rgba(0,0,0,0.9)' }}>
-            Cada máquina es una promesa de calidad: transformamos tu cosecha en excelencia industrial para los mercados más exigentes.
+            {subtitle || "Cada máquina es una promesa de calidad: transformamos tu cosecha en excelencia industrial para los mercados más exigentes."}
           </p>
           <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-10">
              <a 
