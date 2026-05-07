@@ -35,6 +35,9 @@ export const ES_STRINGS: Record<string, string> = {
   'footer.catalog': 'Catálogo',
   'lang.label': 'IDIOMA',
   'lang.region': 'Seleccionar Región',
+  'lang.auto': 'AUTO',
+  'lang.reset_auto': 'Volver a auto-detectar',
+  'lang.manual_active': 'Tu elección manual tiene prioridad',
   'login.title': 'Acceso Administrador',
   'login.password_label': 'Contraseña Maestra',
   'login.submit': 'Entrar al Panel',
@@ -89,9 +92,11 @@ interface I18nState {
   lang: string;
   detectedLang: string | null;
   detectedCountry: string | null;
+  isManualOverride: boolean;
   strings: Record<string, string>;
   config: SiteConfig | null;
   setLang: (lang: string) => void;
+  resetToAutoDetected: () => void;
   t: (key: string) => string;
   loading: boolean;
 }
@@ -104,6 +109,13 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; initialConfig?:
   const [lang, setLangState] = useState<string>('es');
   const [detectedLang, setDetectedLang] = useState<string | null>(null);
   const [detectedCountry, setDetectedCountry] = useState<string | null>(null);
+  const [isManualOverride, setIsManualOverride] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && !!localStorage.getItem(STORAGE_KEY);
+    } catch (_) {
+      return false;
+    }
+  });
   const [strings, setStrings] = useState<Record<string, string>>(ES_STRINGS);
   const [config, setConfig] = useState<SiteConfig | null>(initialConfig || null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -163,16 +175,39 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; initialConfig?:
       } catch (_) {
         // ignore
       }
+      setIsManualOverride(true);
       void loadLang(code);
     },
     [loadLang],
   );
 
+  const resetToAutoDetected = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {
+      // ignore
+    }
+    setIsManualOverride(false);
+    const target = detectedLang || 'es';
+    void loadLang(target);
+  }, [detectedLang, loadLang]);
+
   const t = useCallback((key: string) => strings[key] || ES_STRINGS[key] || key, [strings]);
 
   const value = useMemo<I18nState>(
-    () => ({ lang, detectedLang, detectedCountry, strings, config, setLang, t, loading }),
-    [lang, detectedLang, detectedCountry, strings, config, setLang, t, loading],
+    () => ({
+      lang,
+      detectedLang,
+      detectedCountry,
+      isManualOverride,
+      strings,
+      config,
+      setLang,
+      resetToAutoDetected,
+      t,
+      loading,
+    }),
+    [lang, detectedLang, detectedCountry, isManualOverride, strings, config, setLang, resetToAutoDetected, t, loading],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

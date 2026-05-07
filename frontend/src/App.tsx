@@ -518,7 +518,7 @@ const LANGUAGES = [
 ];
 
 const LanguageSelector = ({ scrolled, compact = false }: { scrolled: boolean, compact?: boolean }) => {
-  const { lang, setLang, t } = useI18n();
+  const { lang, setLang, t, detectedLang, isManualOverride, resetToAutoDetected } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
 
   // Pick the LANGUAGES entry that matches current lang code; default to first matching
@@ -559,28 +559,62 @@ const LanguageSelector = ({ scrolled, compact = false }: { scrolled: boolean, co
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
               className="absolute right-0 mt-3 w-64 max-h-[400px] bg-white/98 backdrop-blur-2xl border border-black/5 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] overflow-hidden z-50 p-2"
             >
-              <div className="overflow-y-auto max-h-[380px] custom-scrollbar pr-1">
-                {LANGUAGES.map((langItem, idx) => (
-                  <button
-                    key={`${langItem.code}-${idx}`}
-                    data-testid={`lang-option-${langItem.code}`}
-                    onClick={() => {
-                      setLang(langItem.lang);
-                      setIsOpen(false);
-                    }}
-                    className="w-full flex items-center space-x-4 px-4 py-4 hover:bg-gold-accent/10 rounded-2xl transition-all text-left group"
-                  >
-                    <span className="text-2xl group-hover:scale-110 transition-transform">{langItem.flag}</span>
-                    <div className="flex flex-col">
-                      <span className="text-[13px] font-black uppercase tracking-widest text-coffee-black group-hover:text-gold-accent transition-colors">{langItem.label}</span>
-                      <span className="text-[10px] text-gray-400 uppercase tracking-tighter group-hover:text-gray-600 transition-colors">{langItem.name}</span>
-                    </div>
-                    {selected.code === langItem.code && selected.name === langItem.name && (
-                      <div className="ml-auto w-2 h-2 rounded-full bg-gold-accent shadow-[0_0_8px_rgba(234,179,8,1)]" />
-                    )}
-                  </button>
-                ))}
+              <div className="overflow-y-auto max-h-[340px] custom-scrollbar pr-1">
+                {isManualOverride && (
+                  <div className="px-4 py-2 mb-1 rounded-2xl bg-gold-accent/10 border border-gold-accent/20 flex items-start gap-2">
+                    <div className="w-1.5 h-1.5 rounded-full bg-gold-accent mt-2 animate-pulse" />
+                    <p className="text-[10px] leading-snug text-coffee-black/80 font-medium">
+                      {t('lang.manual_active')}
+                    </p>
+                  </div>
+                )}
+                {LANGUAGES.map((langItem, idx) => {
+                  const isActive = selected.code === langItem.code && selected.name === langItem.name;
+                  const isAuto = !isManualOverride && detectedLang && langItem.lang === detectedLang && idx === LANGUAGES.findIndex(l => l.lang === detectedLang);
+                  return (
+                    <button
+                      key={`${langItem.code}-${idx}`}
+                      data-testid={`lang-option-${langItem.code}`}
+                      onClick={() => {
+                        setLang(langItem.lang);
+                        setIsOpen(false);
+                      }}
+                      className="w-full flex items-center space-x-4 px-4 py-3.5 hover:bg-gold-accent/10 rounded-2xl transition-all text-left group"
+                    >
+                      <span className="text-2xl group-hover:scale-110 transition-transform">{langItem.flag}</span>
+                      <div className="flex flex-col flex-1 min-w-0">
+                        <span className="text-[13px] font-black uppercase tracking-widest text-coffee-black group-hover:text-gold-accent transition-colors truncate">{langItem.label}</span>
+                        <span className="text-[10px] text-gray-400 uppercase tracking-tighter group-hover:text-gray-600 transition-colors truncate">{langItem.name}</span>
+                      </div>
+                      {isAuto && (
+                        <span
+                          className="text-[8px] font-black uppercase tracking-widest text-coffee-black bg-coffee-yellow/80 px-1.5 py-0.5 rounded shrink-0"
+                          title="Auto-detectado por tu ubicación"
+                        >
+                          {t('lang.auto')}
+                        </span>
+                      )}
+                      {isActive && (
+                        <div className="w-2 h-2 rounded-full bg-gold-accent shadow-[0_0_8px_rgba(234,179,8,1)] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+
+              {isManualOverride && detectedLang && (
+                <button
+                  data-testid="lang-reset-auto"
+                  onClick={() => {
+                    resetToAutoDetected();
+                    setIsOpen(false);
+                  }}
+                  className="w-full mt-1 px-4 py-2.5 rounded-2xl border border-coffee-yellow/30 hover:bg-coffee-yellow/10 transition-all text-[10px] font-black uppercase tracking-widest text-gray-700 hover:text-coffee-black flex items-center justify-center gap-2"
+                >
+                  <span className="text-base">{LANGUAGES.find(l => l.lang === detectedLang)?.flag || '🌐'}</span>
+                  <span>{t('lang.reset_auto')}</span>
+                </button>
+              )}
             </motion.div>
           </>
         )}
