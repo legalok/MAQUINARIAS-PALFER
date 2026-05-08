@@ -403,6 +403,27 @@ async def get_i18n(lang: str = "es"):
     return {**result, "cached": False}
 
 
+# --- Pre-warm popular language caches in background on startup ---------------
+PREWARM_LANGS = ["en", "pt", "fr", "de", "it", "ja", "zh", "ar", "ru", "tr", "nl", "ko"]
+
+
+async def _prewarm_locale(lang: str) -> None:
+    try:
+        await get_i18n(lang)  # type: ignore[arg-type]
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@app.on_event("startup")
+async def _prewarm_translations() -> None:
+    import asyncio
+    async def runner():
+        for code in PREWARM_LANGS:
+            await _prewarm_locale(code)
+    # Fire-and-forget so startup is not blocked
+    asyncio.create_task(runner())
+
+
 
 # ---------------------------------------------------------------------------
 # Purchase-ready leads ("Personas listas para comprar")

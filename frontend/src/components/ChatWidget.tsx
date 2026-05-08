@@ -194,16 +194,6 @@ const ChatWidget: React.FC = () => {
 
             {/* Input */}
             <div className="border-t border-coffee-yellow/20 bg-white p-3">
-              {/* "I'm ready to buy" CTA */}
-              <button
-                data-testid="chat-ready-btn"
-                onClick={() => setShowLeadForm(true)}
-                className="w-full mb-2 py-2.5 rounded-full bg-coffee-black text-gold-accent border border-gold-accent/40 hover:bg-coffee-yellow hover:text-coffee-black hover:border-coffee-yellow transition-all flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] shadow-md"
-              >
-                <ShoppingCart size={13} />
-                <span className="truncate">{t('chat.ready_button')}</span>
-              </button>
-
               <div className="flex items-end gap-2 bg-coffee-cream rounded-2xl border border-coffee-yellow/30 px-3 py-2 focus-within:border-gold-accent transition-colors">
                 <textarea
                   ref={inputRef}
@@ -230,6 +220,17 @@ const ChatWidget: React.FC = () => {
                   <Send size={15} />
                 </button>
               </div>
+
+              {/* "I'm ready to buy" CTA — placed BELOW the input, full text, +2pt */}
+              <button
+                data-testid="chat-ready-btn"
+                onClick={() => setShowLeadForm(true)}
+                className="w-full mt-3 px-4 py-3 rounded-2xl bg-coffee-black text-gold-accent border border-gold-accent/40 hover:bg-coffee-yellow hover:text-coffee-black hover:border-coffee-yellow transition-all flex items-center justify-center gap-2 text-[12px] font-black uppercase tracking-[0.14em] leading-tight shadow-md whitespace-normal text-center"
+              >
+                <ShoppingCart size={15} className="shrink-0" />
+                <span>{t('chat.ready_button')}</span>
+              </button>
+
               <div className="text-[9px] text-zinc-400 text-center mt-2 uppercase tracking-widest">
                 {t('chat.footer')}
               </div>

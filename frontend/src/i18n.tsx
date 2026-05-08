@@ -99,6 +99,7 @@ interface I18nState {
   resetToAutoDetected: () => void;
   t: (key: string) => string;
   loading: boolean;
+  langLoading: boolean;
 }
 
 const I18nContext = createContext<I18nState | null>(null);
