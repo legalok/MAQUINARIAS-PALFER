@@ -24,7 +24,8 @@ import {
   Upload,
   Edit2,
   Check,
-  Eye
+  Eye,
+  Loader2
 } from 'lucide-react';
 
 // --- TYPES ---
@@ -518,7 +519,7 @@ const LANGUAGES = [
 ];
 
 const LanguageSelector = ({ scrolled, compact = false }: { scrolled: boolean, compact?: boolean }) => {
-  const { lang, setLang, t, detectedLang, isManualOverride, resetToAutoDetected } = useI18n();
+  const { lang, setLang, t, detectedLang, isManualOverride, resetToAutoDetected, langLoading } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
 
   // Pick the LANGUAGES entry that matches current lang code; default to first matching
@@ -546,7 +547,11 @@ const LanguageSelector = ({ scrolled, compact = false }: { scrolled: boolean, co
         {compact && (
           <span className="text-[11px] font-black tracking-widest uppercase">{selected.code.replace(/\d+$/, '')}</span>
         )}
-        <ChevronDown size={compact ? 12 : 14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+        {langLoading ? (
+          <Loader2 size={compact ? 12 : 14} className="animate-spin" />
+        ) : (
+          <ChevronDown size={compact ? 12 : 14} className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+        )}
       </button>
 
       <AnimatePresence>

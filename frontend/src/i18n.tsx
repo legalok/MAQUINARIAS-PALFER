@@ -120,6 +120,10 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; initialConfig?:
   const [strings, setStrings] = useState<Record<string, string>>(ES_STRINGS);
   const [config, setConfig] = useState<SiteConfig | null>(initialConfig || null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [langLoading, setLangLoading] = useState<boolean>(false);
+  // Token used to ignore stale loadLang results when the user clicks several
+  // languages in quick succession. Only the latest call is allowed to apply.
+  const loadTokenRef = React.useRef(0);
 
   // Detect locale on mount; if user has a saved choice, honour it.
   useEffect(() => {
@@ -154,17 +158,27 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; initialConfig?:
   }, []);
 
   const loadLang = useCallback(async (target: string) => {
+    const myToken = ++loadTokenRef.current;
+    setLangLoading(true);
     try {
       const r = await fetch(`/api/i18n?lang=${encodeURIComponent(target)}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
+      // Ignore if a newer request was started after this one
+      if (myToken !== loadTokenRef.current) return;
       const finalLang = j.lang || target;
       setLangState(finalLang);
       setStrings({ ...ES_STRINGS, ...(j.strings || {}) });
       if (j.config) setConfig(j.config);
     } catch (_) {
-      setLangState('es');
-      setStrings(ES_STRINGS);
+      if (myToken === loadTokenRef.current) {
+        setLangState('es');
+        setStrings(ES_STRINGS);
+      }
+    } finally {
+      if (myToken === loadTokenRef.current) {
+        setLangLoading(false);
+      }
     }
   }, []);
 
@@ -207,8 +221,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; initialConfig?:
       resetToAutoDetected,
       t,
       loading,
+      langLoading,
     }),
-    [lang, detectedLang, detectedCountry, isManualOverride, strings, config, setLang, resetToAutoDetected, t, loading],
+    [lang, detectedLang, detectedCountry, isManualOverride, strings, config, setLang, resetToAutoDetected, t, loading, langLoading],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
