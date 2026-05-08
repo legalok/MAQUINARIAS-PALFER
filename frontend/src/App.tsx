@@ -515,7 +515,6 @@ const LANGUAGES = [
   { code: 'PT', label: 'Português', flag: '🇵🇹', name: 'Portugal', lang: 'pt' },
   { code: 'RU', label: 'Русский', flag: '🇷🇺', name: 'Russia', lang: 'ru' },
   { code: 'TR', label: 'Türkçe', flag: '🇹🇷', name: 'Türkiye', lang: 'tr' },
-  { code: 'NL', label: 'Nederlands', flag: '🇳🇱', name: 'Netherlands', lang: 'nl' },
 ];
 
 const LanguageSelector = ({ scrolled, compact = false }: { scrolled: boolean, compact?: boolean }) => {

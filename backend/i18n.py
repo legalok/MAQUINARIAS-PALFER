@@ -9,6 +9,8 @@ Pipeline:
      Claude Haiku 4.5 via emergentintegrations.
   3) Cache the result in process memory keyed by (lang, content_hash) so we
      only call the LLM once per language per content version.
+  4) Persist the cache to disk so language translations survive backend
+     restarts (no need to re-pay for the LLM call after reboots).
 """
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ import hashlib
 import json
 import os
 import re
+import threading
+from pathlib import Path
 from typing import Any, Dict, Tuple
 
 # --- Country -> language mapping --------------------------------------------
@@ -63,7 +67,7 @@ COUNTRY_TO_LANG: Dict[str, str] = {
 
 SUPPORTED_LANGS = {
     "es", "en", "pt", "fr", "de", "it", "ja", "zh", "ko", "ar",
-    "vi", "am", "ru", "tr", "nl",
+    "vi", "am", "ru", "tr",
 }
 
 LANG_NAMES_FOR_LLM: Dict[str, str] = {
@@ -81,7 +85,6 @@ LANG_NAMES_FOR_LLM: Dict[str, str] = {
     "am": "Amharic (am)",
     "ru": "Russian (ru)",
     "tr": "Turkish (tr)",
-    "nl": "Dutch (nl)",
 }
 
 
@@ -170,8 +173,43 @@ UI_STRINGS_ES: Dict[str, str] = {
 }
 
 
-# --- Translation cache (in-process) -----------------------------------------
+# --- Translation cache (in-process + on-disk) -------------------------------
+CACHE_FILE = Path(__file__).resolve().parent / ".i18n_cache.json"
+_cache_lock = threading.Lock()
 _i18n_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+
+def _cache_load_from_disk() -> None:
+    if not CACHE_FILE.exists():
+        return
+    try:
+        with CACHE_FILE.open("r", encoding="utf-8") as f:
+            raw = json.load(f)
+        for k, v in raw.items():
+            try:
+                lang, h = k.split("|", 1)
+                _i18n_cache[(lang, h)] = v
+            except ValueError:
+                continue
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _cache_persist_to_disk() -> None:
+    """Persist cache atomically. Fire-and-forget; failures are silent."""
+    try:
+        with _cache_lock:
+            payload = {f"{k[0]}|{k[1]}": v for k, v in _i18n_cache.items()}
+        tmp = CACHE_FILE.with_suffix(".json.tmp")
+        with tmp.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+        tmp.replace(CACHE_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# Load any previously translated languages on import
+_cache_load_from_disk()
 
 
 def _content_hash(payload: Dict[str, Any]) -> str:
@@ -186,6 +224,7 @@ def cache_get(lang: str, content_hash: str) -> Dict[str, Any] | None:
 
 def cache_put(lang: str, content_hash: str, value: Dict[str, Any]) -> None:
     _i18n_cache[(lang, content_hash)] = value
+    _cache_persist_to_disk()
 
 
 async def translate_payload(payload: Dict[str, Any], lang: str) -> Dict[str, Any] | None:
