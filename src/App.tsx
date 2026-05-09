@@ -873,8 +873,11 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Public-facing config: the i18n-translated copy when available, raw config otherwise.
-  const displayConfig = (i18nConfig as SiteConfig | null) || config;
+  // Public-facing config: prefer local config (DEFAULT_CONFIG) which has all 4 categories.
+  // Only use i18nConfig if it has more or equal categories than local config.
+  const displayConfig = (i18nConfig as SiteConfig | null)?.categories?.length >= config.categories.length 
+    ? (i18nConfig as SiteConfig) 
+    : config;
 
   const handleSave = async () => {
     try {
