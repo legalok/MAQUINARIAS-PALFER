@@ -56,28 +56,28 @@ const DEFAULT_CONFIG: SiteConfig = {
       name: 'Tostadoras Tecnificadas',
       description: 'Control preciso de curvas de tueste con tecnología de flujo de aire térmico de última generación.',
       features: ['Eficiencia Térmica 98%', 'Control Digital PID', 'Capacidad 5-12kg'],
-      videos: []
+      videos: ['/tostadora001.mp4', '/tostadora002.mp4']
     },
     {
       id: 'trilladoras',
       name: 'Trilladoras de Café',
       description: 'Procesamiento de alta velocidad conservando la integridad física del grano para exportación.',
       features: ['120-400 kg/h', 'Baja Emisión de Polvo', 'Separador Densimétrico'],
-      videos: ['/videos/trilladora001.mp4', '/videos/trilladora002.mp4']
+      videos: ['/Trilladoraparacafe.mp4', '/trilla_piladora.mp4']
     },
     {
       id: 'zarandas',
       name: 'Selector de Café',
       description: 'Zarandas de alta precisión para selección por tamaño y densidad de grano pergamino y almendra.',
       features: ['Vibración Controlada', 'Acero AISI 304', 'Múltiples Niveles'],
-      videos: []
+      videos: ['/Seleccionadora.mp4', '/selector_1.mp4']
     },
     {
       id: 'molinos',
       name: 'Molinos Industriales',
       description: 'Molienda uniforme con refrigeración activa para preservar aceites y aromas delicados.',
       features: ['Cuchillas Especiales', 'Micrometría Digital', 'Bajo Calentamiento'],
-      videos: []
+      videos: ['/Molino.mp4', '/molino_cafe.mp4']
     }
   ]
 };
