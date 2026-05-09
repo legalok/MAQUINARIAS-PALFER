@@ -63,7 +63,7 @@ const DEFAULT_CONFIG: SiteConfig = {
       name: 'Trilladoras de Café',
       description: 'Procesamiento de alta velocidad conservando la integridad física del grano para exportación.',
       features: ['120-400 kg/h', 'Baja Emisión de Polvo', 'Separador Densimétrico'],
-      videos: []
+      videos: ['/videos/trilladora001.mp4', '/videos/trilladora002.mp4']
     },
     {
       id: 'zarandas',
